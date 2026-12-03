@@ -1,5 +1,11 @@
 <p align="center"><img src="docs/assets/cover.svg" alt="Periphery: one app for every mouse and keyboard" width="100%"></p>
 
+<p align="center">
+  <a href="https://zmol7x1gl2.github.io/periphery-rs/"><b>▶ Open in your browser</b></a> (no install, Chrome/Edge/Opera)
+  &nbsp;·&nbsp;
+  <a href="https://github.com/ZMol7X1Gl2/periphery-rs/releases/latest"><b>⬇ Download</b></a> (Windows, macOS, Linux)
+</p>
+
 # Periphery
 
 One app to configure mice and keyboards from different brands, instead of each
@@ -86,9 +92,22 @@ devices. Chrome remembers the choice for next time.
 Locally: `cargo install trunk`, `rustup target add wasm32-unknown-unknown`,
 then `trunk serve` in `crates/web` and open http://127.0.0.1:8080/.
 
-On Linux the browser needs the same udev rule as the desktop app.
+On Linux the browser needs the same udev rule as the desktop app
+([`packaging/linux/70-periphery.rules`](packaging/linux/70-periphery.rules)).
 
 ### On the desktop
+
+Download the archive for your system from the
+[latest release](https://github.com/ZMol7X1Gl2/periphery-rs/releases/latest)
+and run `periphery` (GUI) or `periphery-cli`.
+
+- **macOS**: the binaries aren't signed, so clear the quarantine flag first:
+  `xattr -d com.apple.quarantine periphery periphery-cli`.
+- **Linux**: install the included udev rule once so your user can reach the
+  device: `sudo cp 70-periphery.rules /etc/udev/rules.d/ && sudo udevadm
+  control --reload-rules && sudo udevadm trigger`, then replug the device.
+
+From source:
 
 ```
 cargo run --release --bin periphery                 # GUI
@@ -104,7 +123,8 @@ and `--tab dpi|buttons|sensor|lighting|power|specific` opens that tab of
 the mouse page.
 
 Keychron layout definitions are downloaded once from launcher.keychron.com and
-cached in `%APPDATA%\periphery\definitions`. For other VIA keyboards, place a
+cached in `periphery/definitions` under `%APPDATA%` on Windows and
+`~/.config` (or `$XDG_CONFIG_HOME`) elsewhere. For other VIA keyboards, place a
 definition (pre-parsed `layouts.keys` format) there as `{vid}_{pid}.json`.
 
 ## Status

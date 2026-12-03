@@ -1,0 +1,8 @@
+# Lets the logged-in user talk to HID devices (hidraw), which Periphery needs
+# on Linux, both for the desktop app and for WebHID in the browser.
+#
+# Install:
+#   sudo cp 70-periphery.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+# then unplug and replug the device.
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", TAG+="uaccess"
