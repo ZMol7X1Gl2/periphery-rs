@@ -1,13 +1,11 @@
-//! Periphery adapter for Rongyuan-firmware mice (protocol in the `rongyuan`
+//! Periphery adapter for Rongyuan-firmware mice (protocol in the `rongyuan-hid`
 //! crate): the Ajazz AJ179 and AJ159 series, wired or through their receiver.
 
 use anyhow::{Result, bail};
 use periphery_core::hid::{Api, DeviceInfo as HidInfo, Filter};
 use periphery_core::{ButtonPos, Device, DeviceInfo, DeviceKind, Driver, Group, Kind, Role, Setting, Snapshot, Value, async_trait};
-use rongyuan::pan1080::{
-    ACTIONS, BUTTONS, DEFAULT_COLORS, DEFAULT_DPIS, DpiStage, Options, REPORT_RATES, action_label,
-};
-use rongyuan::{Model, Mouse, models};
+use rongyuan_hid::pan1080::{ACTIONS, BUTTONS, DEFAULT_COLORS, DEFAULT_DPIS, DpiStage, Options, REPORT_RATES, action_label};
+use rongyuan_hid::{Model, Mouse, models};
 
 pub struct RongyuanDriver;
 
@@ -63,6 +61,8 @@ fn device_info(mouse: &Mouse) -> DeviceInfo {
         kind: DeviceKind::Mouse,
         vid: models::VENDOR_ID,
         pid: mouse.product_id,
+        // Built from the vendor's web driver; not yet tried on a real mouse.
+        experimental: true,
     }
 }
 
@@ -83,11 +83,7 @@ impl RongyuanDevice {
     }
 
     fn rates(&self) -> Vec<(i64, String)> {
-        REPORT_RATES
-            .iter()
-            .filter(|r| **r <= self.mouse.max_rate)
-            .map(|r| (*r as i64, format!("{r} Hz")))
-            .collect()
+        REPORT_RATES.iter().filter(|r| **r <= self.mouse.max_rate).map(|r| (*r as i64, format!("{r} Hz"))).collect()
     }
 
     /// Changes one option-block field and checks it reads back.
@@ -111,10 +107,7 @@ impl Device for RongyuanDevice {
     async fn snapshot(&mut self) -> Result<Snapshot> {
         let mut out = Snapshot::default();
         let status = self.mouse.status().await?;
-        out.status.push((
-            "Connection".into(),
-            if status.is_some() { "2.4 GHz receiver".into() } else { "Wired".into() },
-        ));
+        out.status.push(("Connection".into(), if status.is_some() { "2.4 GHz receiver".into() } else { "Wired".into() }));
         if let Some(s) = status {
             if !s.online {
                 out.notice = Some("The mouse is asleep or switched off — move it to wake it up.".into());
@@ -143,12 +136,15 @@ impl Device for RongyuanDevice {
         let o = self.mouse.options().await?;
         let profile = o.profile();
         let mut g = Group::new("Profile");
-        g.push_as(Role::Profile, Setting::new(
-            "profile",
-            "Onboard profile",
-            Kind::choice((0..model.profiles as i64).map(|i| (i, format!("Profile {}", i + 1)))),
-            Value::Int(profile as i64),
-        ));
+        g.push_as(
+            Role::Profile,
+            Setting::new(
+                "profile",
+                "Onboard profile",
+                Kind::choice((0..model.profiles as i64).map(|i| (i, format!("Profile {}", i + 1)))),
+                Value::Int(profile as i64),
+            ),
+        );
         out.groups.push(g);
 
         let mut perf = Group::new("Performance");
@@ -156,12 +152,10 @@ impl Device for RongyuanDevice {
             perf.push_as(Role::PollingRate, Setting::new("rate", "Polling rate", Kind::Choice(self.rates()), Value::Int(rate as i64)));
         }
         let dpi = self.mouse.dpi(profile).await?;
-        perf.push_as(Role::StageCount, Setting::new(
-            "stages",
-            "DPI stages",
-            Kind::range(1, model.stages as i64),
-            Value::Int(dpi.stages.len() as i64),
-        ));
+        perf.push_as(
+            Role::StageCount,
+            Setting::new("stages", "DPI stages", Kind::range(1, model.stages as i64), Value::Int(dpi.stages.len() as i64)),
+        );
         // Read-only: the AJ179 PRO ignores the active-stage byte of a `54`
         // write (the stage only changes with the DPI button).
         perf.push_as(
@@ -183,24 +177,29 @@ impl Device for RongyuanDevice {
                 dpi_setting = dpi_setting.help(format!("Y axis: {} DPI (setting this sets both axes)", s.y));
             }
             g.push_as(Role::Dpi(i as u8), dpi_setting);
-            g.push_as(Role::StageColor(i as u8), Setting::new(format!("color.{i}"), format!("Stage {} colour", i + 1), Kind::Color, Value::Color(s.color)));
+            g.push_as(
+                Role::StageColor(i as u8),
+                Setting::new(format!("color.{i}"), format!("Stage {} colour", i + 1), Kind::Color, Value::Color(s.color)),
+            );
         }
         out.groups.push(g);
 
         let mut g = Group::new("Sensor");
         let lods = model.sensor.lod_mm();
         if !lods.is_empty() {
-            g.push_as(Role::LiftOff, Setting::new(
-                "lod",
-                "Lift-off distance",
-                Kind::choice(lods.iter().enumerate().map(|(i, mm)| (i as i64, format!("{mm} mm")))),
-                Value::Int(o.lod() as i64),
-            ));
+            g.push_as(
+                Role::LiftOff,
+                Setting::new(
+                    "lod",
+                    "Lift-off distance",
+                    Kind::choice(lods.iter().enumerate().map(|(i, mm)| (i as i64, format!("{mm} mm")))),
+                    Value::Int(o.lod() as i64),
+                ),
+            );
         }
         g.push_as(
             Role::AngleSnap,
-            Setting::toggle("angle_snap", "Angle snapping", o.angle_snap())
-                .help("Straightens slightly diagonal movements"),
+            Setting::toggle("angle_snap", "Angle snapping", o.angle_snap()).help("Straightens slightly diagonal movements"),
         );
         g.push_as(Role::Ripple, Setting::toggle("ripple", "Ripple control", o.ripple()));
         out.groups.push(g);
@@ -208,8 +207,7 @@ impl Device for RongyuanDevice {
         let buttons = self.mouse.buttons(profile).await?;
         let mut g = Group::new("Buttons");
         for (k, (name, action)) in BUTTONS.iter().zip(buttons.iter()).enumerate() {
-            let mut options: Vec<(i64, String)> =
-                ACTIONS.iter().enumerate().map(|(i, (l, _))| (i as i64, l.to_string())).collect();
+            let mut options: Vec<(i64, String)> = ACTIONS.iter().enumerate().map(|(i, (l, _))| (i as i64, l.to_string())).collect();
             let value = match ACTIONS.iter().position(|(_, a)| a == action) {
                 Some(i) => i as i64,
                 None => {
@@ -222,7 +220,10 @@ impl Device for RongyuanDevice {
         out.groups.push(g);
 
         let mut g = Group::new("Maintenance");
-        g.push_as(Role::FactoryReset, Setting::action("reset", "Factory reset", Some("Reset every setting on the mouse to factory defaults?")));
+        g.push_as(
+            Role::FactoryReset,
+            Setting::action("reset", "Factory reset", Some("Reset every setting on the mouse to factory defaults?")),
+        );
         out.groups.push(g);
         Ok(out)
     }
@@ -240,7 +241,14 @@ impl Device for RongyuanDevice {
                 if !(0..model.profiles as i64).contains(&p) {
                     bail!("profile must be 1..={}", model.profiles);
                 }
-                self.edit_options(|o| Ok(o.set_profile(p as u8)), Options::profile).await
+                self.edit_options(
+                    |o| {
+                        let _: () = o.set_profile(p as u8);
+                        Ok(())
+                    },
+                    Options::profile,
+                )
+                .await
             }
             "rate" => {
                 let hz = value.int()? as u32;
@@ -254,15 +262,36 @@ impl Device for RongyuanDevice {
                 if !(0..model.sensor.lod_mm().len() as i64).contains(&v) {
                     bail!("invalid lift-off distance");
                 }
-                self.edit_options(|o| Ok(o.set_lod(v as u8)), Options::lod).await
+                self.edit_options(
+                    |o| {
+                        let _: () = o.set_lod(v as u8);
+                        Ok(())
+                    },
+                    Options::lod,
+                )
+                .await
             }
             "angle_snap" => {
                 let on = value.bool()?;
-                self.edit_options(|o| Ok(o.set_angle_snap(on)), Options::angle_snap).await
+                self.edit_options(
+                    |o| {
+                        let _: () = o.set_angle_snap(on);
+                        Ok(())
+                    },
+                    Options::angle_snap,
+                )
+                .await
             }
             "ripple" => {
                 let on = value.bool()?;
-                self.edit_options(|o| Ok(o.set_ripple(on)), Options::ripple).await
+                self.edit_options(
+                    |o| {
+                        let _: () = o.set_ripple(on);
+                        Ok(())
+                    },
+                    Options::ripple,
+                )
+                .await
             }
             "stages" | "dpi" | "color" => {
                 let profile = self.mouse.options().await?.profile();

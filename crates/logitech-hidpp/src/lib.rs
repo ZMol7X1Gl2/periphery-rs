@@ -24,8 +24,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use profile::{LED_LEN, Led};
 use hid_transport::{Api, Device as HidDevice, Filter, Instant};
+use profile::{LED_LEN, Led};
 
 pub const VENDOR_ID: u16 = 0x046D;
 pub const USAGE_PAGE: u16 = 0xFF00;
@@ -298,14 +298,7 @@ impl Device {
         for i in 0..count {
             let p = self.call(feature::FW_VERSION, 1, &[i]).await?;
             if p[0] == 0 {
-                return Ok(Some(format!(
-                    "{}{:02x}.{:02x} build {:02x}{:02x}",
-                    String::from_utf8_lossy(&p[1..4]),
-                    p[4],
-                    p[5],
-                    p[6],
-                    p[7]
-                )));
+                return Ok(Some(format!("{}{:02x}.{:02x} build {:02x}{:02x}", String::from_utf8_lossy(&p[1..4]), p[4], p[5], p[6], p[7])));
             }
         }
         Ok(None)
@@ -349,10 +342,10 @@ impl Device {
             let w = words[i];
             if w >> 13 == 0b111 && i + 1 < words.len() {
                 let (step, last) = (w & 0x1FFF, words[i + 1]);
-                if let Some(&start) = out.last() {
-                    if step > 0 {
-                        out.extend((start + step..=last).step_by(step as usize));
-                    }
+                if let Some(&start) = out.last()
+                    && step > 0
+                {
+                    out.extend((start + step..=last).step_by(step as usize));
                 }
                 i += 2;
             } else {
@@ -365,18 +358,14 @@ impl Device {
 
     /// Big-endian u16 words from reply bytes, ignoring a trailing odd byte.
     fn dpi_words(bytes: &[u8]) -> Vec<u16> {
-        bytes.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect()
+        bytes.as_chunks::<2>().0.iter().map(|&w| u16::from_be_bytes(w)).collect()
     }
 
     fn dpi_info_from(list: Vec<u16>) -> Option<DpiInfo> {
         let (&min, &max) = (list.first()?, list.last()?);
         let step = list.get(1).map_or(1, |s| s - min);
         let even = list.windows(2).all(|w| w[1] - w[0] == step);
-        Some(if even && step > 0 {
-            DpiInfo { min, max, step, values: Vec::new() }
-        } else {
-            DpiInfo { min, max, step: 0, values: list }
-        })
+        Some(if even && step > 0 { DpiInfo { min, max, step, values: Vec::new() } } else { DpiInfo { min, max, step: 0, values: list } })
     }
 
     pub async fn dpi_info(&mut self) -> Result<Option<DpiInfo>> {

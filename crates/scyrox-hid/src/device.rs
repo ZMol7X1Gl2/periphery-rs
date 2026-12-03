@@ -50,13 +50,8 @@ impl Mouse {
     /// HID collection is its own path, so we probe every candidate the same way
     /// the web driver filters for "the collection whose output report ID is 8".
     pub async fn open(api: &Api) -> Result<Self> {
-        let mut candidates: Vec<_> = api
-            .devices()
-            .filter(|d| {
-                d.vendor_id == protocol::VENDOR_ID
-                    && protocol::PRODUCT_IDS.contains(&d.product_id)
-            })
-            .collect();
+        let mut candidates: Vec<_> =
+            api.devices().filter(|d| d.vendor_id == protocol::VENDOR_ID && protocol::PRODUCT_IDS.contains(&d.product_id)).collect();
         if candidates.is_empty() {
             bail!("no Scyrox receiver or wired mouse found (VID 0x3554)");
         }
@@ -72,12 +67,7 @@ impl Mouse {
                     continue;
                 }
             };
-            let mut m = Mouse {
-                dev,
-                info: Info { cid: 0, mid: 0, kind: 0 },
-                product_id: c.product_id,
-                product: c.product.clone(),
-            };
+            let mut m = Mouse { dev, info: Info { cid: 0, mid: 0, kind: 0 }, product_id: c.product_id, product: c.product.clone() };
             match m.handshake().await {
                 Ok(info) => {
                     m.info = info;
@@ -218,10 +208,10 @@ impl Mouse {
         self.send(&protocol::packet(cmd::CLEAR_SETTING, 0, &[])).await?;
         let deadline = Instant::now() + Duration::from_secs(6);
         while Instant::now() < deadline {
-            if let Some(r) = self.recv(deadline).await? {
-                if r[0] == cmd::CLEAR_SETTING {
-                    return Ok(());
-                }
+            if let Some(r) = self.recv(deadline).await?
+                && r[0] == cmd::CLEAR_SETTING
+            {
+                return Ok(());
             }
         }
         bail!("no reset acknowledgement")
@@ -243,9 +233,7 @@ impl Mouse {
     pub async fn write_flash(&self, start: u16, data: &[u8]) -> Result<()> {
         for (i, chunk) in data.chunks(CHUNK).enumerate() {
             let address = start + (i * CHUNK) as u16;
-            if self.transact(&protocol::packet(cmd::WRITE_FLASH, address, chunk)).await?
-                == Reply::Rejected
-            {
+            if self.transact(&protocol::packet(cmd::WRITE_FLASH, address, chunk)).await? == Reply::Rejected {
                 bail!("flash write rejected at {address}");
             }
         }

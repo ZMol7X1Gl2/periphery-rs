@@ -65,11 +65,8 @@ impl UnknownDevice {
 
 /// Devices in `api` with no interface that one of the `drivers` claims.
 pub fn unknown_devices(api: &Api, drivers: &[&dyn Driver]) -> Vec<UnknownDevice> {
-    let claimed: Vec<(u16, u16)> = api
-        .devices()
-        .filter(|d| drivers.iter().any(|drv| drv.claims(d)))
-        .map(|d| (d.vendor_id, d.product_id))
-        .collect();
+    let claimed: Vec<(u16, u16)> =
+        api.devices().filter(|d| drivers.iter().any(|drv| drv.claims(d))).map(|d| (d.vendor_id, d.product_id)).collect();
     let mut groups: BTreeMap<(u16, u16), UnknownDevice> = BTreeMap::new();
     for d in api.devices() {
         if claimed.contains(&(d.vendor_id, d.product_id)) {

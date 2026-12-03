@@ -4,7 +4,7 @@
 //! ```no_run
 //! # async fn demo() -> anyhow::Result<()> {
 //! let api = hid_transport::Api::new().await?;
-//! let mouse = scyrox::device::Mouse::open(&api).await?;
+//! let mouse = scyrox_hid::device::Mouse::open(&api).await?;
 //! println!("{:?}", mouse.snapshot().await?);
 //! # Ok(())
 //! # }

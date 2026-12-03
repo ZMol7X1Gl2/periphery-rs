@@ -30,8 +30,8 @@ Currently supported:
 - **ROCCAT** Kone Aimo and Kone Aimo Remastered: onboard profiles, polling
   rate, DPI stages, lighting (effect, speed, brightness, zone colours), buttons
   and the Easy-Shift layer (incl. keyboard shortcuts). Desktop app only: the
-  browser hides the mouse's settings interface. Not yet tested on a real
-  mouse.
+  browser hides the mouse's settings interface. Tested on the Kone Aimo
+  Remastered; the original Kone Aimo is not tested yet.
 - **QMK/VIA** keyboards of any brand: keymap, layers, lighting menus, macros.
 - **Keychron** extensions on top of VIA: magnetic-switch (Hall-effect) actuation
   and rapid trigger, global and per key; snap tap; per-key RGB; sleep timers;
@@ -41,7 +41,8 @@ Every device can be backed up to JSON and restored; restore writes only the
 values that differ.
 
 See **[docs/hardware.md](docs/hardware.md)** for which devices and features
-have been tested on real hardware.
+have been tested on real hardware. Devices nobody has tested yet are marked
+**experimental** in the app, which asks before writing the first change.
 
 Device not supported? Periphery lists it under "Not supported yet" with a
 **Request support** button that opens a prefilled
@@ -51,17 +52,17 @@ Device not supported? Periphery lists it under "Not supported yet" with a
 
 | Crate | Kind | Purpose |
 |---|---|---|
-| [`scyrox`](crates/scyrox) | library | Scyrox mouse protocol (HID transport, flash map, encodings). No Periphery dependency. |
+| [`scyrox-hid`](crates/scyrox-hid) | library | Scyrox mouse protocol (HID transport, flash map, encodings). No Periphery dependency. |
 | [`qmk-via`](crates/qmk-via) | library | QMK/VIA raw-HID protocol, keycodes, layout definitions, macros, menus, and Keychron extensions. No Periphery dependency. |
 | [`logitech-hidpp`](crates/logitech-hidpp) | library | Logitech HID++ 2.0: feature discovery, battery, DPI, report rate, onboard profiles (format + CRC). No Periphery dependency. |
-| [`rongyuan`](crates/rongyuan) | library | Rongyuan firmware protocol (feature-report transport, receiver relay, PAN1080 mouse commands, Ajazz model list). No Periphery dependency. |
-| [`roccat`](crates/roccat) | library | ROCCAT Kone Aimo protocol (feature reports, settings and button layouts, checksum). No Periphery dependency. |
+| [`rongyuan-hid`](crates/rongyuan-hid) | library | Rongyuan firmware protocol (feature-report transport, receiver relay, PAN1080 mouse commands, Ajazz model list). No Periphery dependency. |
+| [`roccat-hid`](crates/roccat-hid) | library | ROCCAT Kone Aimo protocol (feature reports, settings and button layouts, checksum). No Periphery dependency. |
 | [`periphery-core`](crates/periphery-core) | library | Brand-neutral model: `Device`/`Driver` traits, setting descriptors, keymaps, per-key properties, key-pair lists, backups. |
-| [`periphery-scyrox`](crates/periphery-scyrox) | adapter | Exposes `scyrox` through the core model. |
+| [`periphery-scyrox`](crates/periphery-scyrox) | adapter | Exposes `scyrox-hid` through the core model. |
 | [`periphery-via`](crates/periphery-via) | adapter | Exposes `qmk-via` through the core model. |
 | [`periphery-logitech`](crates/periphery-logitech) | adapter | Exposes `logitech-hidpp` through the core model. |
-| [`periphery-rongyuan`](crates/periphery-rongyuan) | adapter | Exposes `rongyuan` through the core model. |
-| [`periphery-roccat`](crates/periphery-roccat) | adapter | Exposes `roccat` through the core model. |
+| [`periphery-rongyuan`](crates/periphery-rongyuan) | adapter | Exposes `rongyuan-hid` through the core model. |
+| [`periphery-roccat`](crates/periphery-roccat) | adapter | Exposes `roccat-hid` through the core model. |
 | [`periphery-demo`](crates/periphery-demo) | adapter | Simulated mouse and keyboard for `--demo` / `#demo`. |
 | [`hid-transport`](crates/hid-transport) | library | Async HID with one API over hidapi (desktop) and WebHID (browser). |
 | [`periphery`](crates/app) | app | GUI (`periphery`) and CLI (`periphery-cli`); the GUI is shared with the web app. |
@@ -73,7 +74,7 @@ WebHID in the browser:
 
 ```rust
 let api = hid_transport::Api::new().await?;
-let mouse = scyrox::device::Mouse::open(&api).await?;
+let mouse = scyrox_hid::device::Mouse::open(&api).await?;
 println!("{:?}", mouse.read_settings().await?);
 ```
 
@@ -115,6 +116,10 @@ and run `periphery` (GUI) or `periphery-cli`.
 - **Linux**: install the included udev rule once so your user can reach the
   device: `sudo cp 70-periphery.rules /etc/udev/rules.d/ && sudo udevadm
   control --reload-rules && sudo udevadm trigger`, then replug the device.
+
+With Rust installed: `cargo install periphery-app` (installs `periphery` and
+`periphery-cli`; on Linux it needs `libudev-dev`, `libgtk-3-dev` and
+`libxkbcommon-dev`).
 
 From source:
 

@@ -11,7 +11,7 @@ use periphery_core::hid::{Api, Filter};
 use periphery_core::{Device, DeviceInfo, DeviceKind, Driver, Group, Kind, Setting, Snapshot, Value, async_trait};
 
 // ------------------------------------------------------------------------
-// In a real driver this part lives in a protocol crate (e.g. `scyrox`,
+// In a real driver this part lives in a protocol crate (e.g. `scyrox-hid`,
 // `logitech-hidpp`): HID transport, command ids, encodings. It must not
 // depend on periphery-core. Its I/O methods are `async fn`s over
 // `hid_transport::Device`, so it also runs in the browser.
@@ -24,7 +24,7 @@ struct FakeMouse {
 
 impl FakeMouse {
     fn set_dpi(&mut self, dpi: u16) -> Result<()> {
-        if !(100..=16000).contains(&dpi) || dpi % 50 != 0 {
+        if !(100..=16000).contains(&dpi) || !dpi.is_multiple_of(50) {
             bail!("DPI must be 100-16000 in steps of 50");
         }
         self.dpi = dpi;
@@ -55,7 +55,14 @@ impl Driver for ExampleDriver {
     /// return `Err` only for a device that is present but failed to open.
     async fn discover(&self, _api: &Api) -> Vec<Result<Box<dyn Device>>> {
         let mouse = FakeMouse { dpi: 800, polling_hz: 1000, angle_snap: false };
-        let info = DeviceInfo { brand: "Example".into(), model: "Mouse 1".into(), kind: DeviceKind::Mouse, vid: 0x1234, pid: 0x5678 };
+        let info = DeviceInfo {
+            brand: "Example".into(),
+            model: "Mouse 1".into(),
+            kind: DeviceKind::Mouse,
+            vid: 0x1234,
+            pid: 0x5678,
+            experimental: true,
+        };
         vec![Ok(Box::new(ExampleDevice { mouse, info }))]
     }
 }
@@ -78,12 +85,7 @@ impl Device for ExampleDevice {
         out.status.push(("Firmware".into(), "1.0".into()));
 
         let mut g = Group::new("Performance");
-        g.push(Setting::new(
-            "dpi",
-            "DPI",
-            Kind::range_unit(100, 16000, 50, 1.0, " DPI"),
-            Value::Int(self.mouse.dpi as i64),
-        ));
+        g.push(Setting::new("dpi", "DPI", Kind::range_unit(100, 16000, 50, 1.0, " DPI"), Value::Int(self.mouse.dpi as i64)));
         g.push(Setting::new(
             "rate",
             "Polling rate",

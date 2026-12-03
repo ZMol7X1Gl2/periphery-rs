@@ -66,16 +66,8 @@ const NUMPAD: &[(u16, &str)] = &[
     (0x67, "N="),
 ];
 
-const MODIFIERS: &[(u16, &str)] = &[
-    (0xE0, "LCtrl"),
-    (0xE1, "LShift"),
-    (0xE2, "LAlt"),
-    (0xE3, "LGui"),
-    (0xE4, "RCtrl"),
-    (0xE5, "RShift"),
-    (0xE6, "RAlt"),
-    (0xE7, "RGui"),
-];
+const MODIFIERS: &[(u16, &str)] =
+    &[(0xE0, "LCtrl"), (0xE1, "LShift"), (0xE2, "LAlt"), (0xE3, "LGui"), (0xE4, "RCtrl"), (0xE5, "RShift"), (0xE6, "RAlt"), (0xE7, "RGui")];
 
 const MEDIA: &[(u16, &str)] = &[
     (0xA5, "Power"),
@@ -162,11 +154,7 @@ fn basic_label(code: u16) -> Option<String> {
         0x27 => Some("0".into()),
         0x3A..=0x45 => Some(format!("F{}", code - 0x3A + 1)),
         0x68..=0x73 => Some(format!("F{}", code - 0x68 + 13)),
-        _ => [BASIC, NUMPAD, MODIFIERS, MEDIA, MOUSE]
-            .iter()
-            .flat_map(|t| t.iter())
-            .find(|(c, _)| *c == code)
-            .map(|(_, l)| l.to_string()),
+        _ => [BASIC, NUMPAD, MODIFIERS, MEDIA, MOUSE].iter().flat_map(|t| t.iter()).find(|(c, _)| *c == code).map(|(_, l)| l.to_string()),
     }
 }
 
@@ -202,15 +190,8 @@ pub fn label(code: u16, custom: &[String]) -> String {
         QK_ONE_SHOT_MOD..=0x52BF => format!("OSM({})", mods_label(code & 0x1F)),
         QK_LAYER_TAP_TOGGLE..=0x52DF => format!("TT({})", code & 0x1F),
         QK_MACRO..=0x777F => format!("M{}", code - QK_MACRO),
-        QK_KB..=0x7E3F => custom
-            .get((code - QK_KB) as usize)
-            .cloned()
-            .unwrap_or_else(|| format!("KB{}", code - QK_KB)),
-        _ => LIGHTING
-            .iter()
-            .find(|(c, _)| *c == code)
-            .map(|(_, l)| l.to_string())
-            .unwrap_or_else(|| format!("{code:#06x}")),
+        QK_KB..=0x7E3F => custom.get((code - QK_KB) as usize).cloned().unwrap_or_else(|| format!("KB{}", code - QK_KB)),
+        _ => LIGHTING.iter().find(|(c, _)| *c == code).map(|(_, l)| l.to_string()).unwrap_or_else(|| format!("{code:#06x}")),
     }
 }
 
@@ -249,10 +230,7 @@ pub fn catalog(layers: u8, macros: u8, custom: &[String]) -> Vec<KeycodeGroup> {
         groups.push(group("Macros", (0..macros as u16).map(|m| (QK_MACRO + m, format!("M{m}"))).collect()));
     }
     if !custom.is_empty() {
-        groups.push(group(
-            "Keyboard",
-            custom.iter().enumerate().map(|(i, n)| (QK_KB + i as u16, n.clone())).collect(),
-        ));
+        groups.push(group("Keyboard", custom.iter().enumerate().map(|(i, n)| (QK_KB + i as u16, n.clone())).collect()));
     }
     groups.push(group("Special", special));
     groups
@@ -265,9 +243,7 @@ mod tests {
     #[test]
     fn labels_match_k2_he_keymap() {
         // First row of layer 0 as read from a Keychron K2 HE.
-        let custom: Vec<String> = ["L Opt", "R Opt", "L Cmd", "R Cmd", "MCtl", "LPad", "Task", "File", "SShot"]
-            .map(String::from)
-            .to_vec();
+        let custom: Vec<String> = ["L Opt", "R Opt", "L Cmd", "R Cmd", "MCtl", "LPad", "Task", "File", "SShot"].map(String::from).to_vec();
         let row = [0x0029, 0x00be, 0x00bd, 0x7e04, 0x7e05, 0x7828, 0x7827, 0x00ac, 0x00ae, 0x00ab, 0x00a8, 0x00aa, 0x00a9, 0x7e08];
         let labels: Vec<_> = row.iter().map(|c| label(*c, &custom)).collect();
         assert_eq!(

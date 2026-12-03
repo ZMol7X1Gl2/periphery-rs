@@ -72,12 +72,30 @@ impl Sensor {
     /// The DPI step doubles (or more) above these values (`is_DPIStep`).
     fn step_factor(self, dpi: u32) -> u32 {
         match self {
-            Sensor::Paw3955 => if dpi < 40_000 { 1 } else { 2 },
-            Sensor::Paw3950 => if dpi < 30_000 { 1 } else { 2 },
-            Sensor::Paw3395 => if dpi < 26_000 { 1 } else { 2 },
+            Sensor::Paw3955 => {
+                if dpi < 40_000 {
+                    1
+                } else {
+                    2
+                }
+            }
+            Sensor::Paw3950 => {
+                if dpi < 30_000 {
+                    1
+                } else {
+                    2
+                }
+            }
+            Sensor::Paw3395 => {
+                if dpi < 26_000 {
+                    1
+                } else {
+                    2
+                }
+            }
             Sensor::Paw3311 => match dpi {
                 ..10_000 => 1,
-                ..12_000 => 2,
+                10_000..12_000 => 2,
                 _ => 4,
             },
         }

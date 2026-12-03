@@ -162,8 +162,7 @@ pub fn show(ui: &mut Ui, snap: &mut Snapshot, state: &mut MouseState, brand: &st
     let groups = &mut snap.groups;
     profile_bar(ui, groups, e);
 
-    let tabs: Vec<MouseTab> =
-        MouseTab::ALL.into_iter().filter(|t| settings(groups).any(|s| MouseTab::of(s) == Some(*t))).collect();
+    let tabs: Vec<MouseTab> = MouseTab::ALL.into_iter().filter(|t| settings(groups).any(|s| MouseTab::of(s) == Some(*t))).collect();
     let Some(first) = tabs.first() else { return };
     // Keep the user's tab while it's missing (a sleeping mouse reports
     // little), so it comes back when the mouse wakes.
@@ -321,7 +320,11 @@ fn button_editor(ui: &mut Ui, s: &mut Setting, picker: &mut ActionPicker, e: &mu
             }
         }
         ui.add_space(8.0);
-        ui.add(egui::TextEdit::singleline(&mut picker.filter).hint_text(format!("{}  Search all", icon::MAGNIFYING_GLASS)).desired_width(140.0));
+        ui.add(
+            egui::TextEdit::singleline(&mut picker.filter)
+                .hint_text(format!("{}  Search all", icon::MAGNIFYING_GLASS))
+                .desired_width(140.0),
+        );
     });
     ui.separator();
 
@@ -338,40 +341,6 @@ fn button_editor(ui: &mut Ui, s: &mut Setting, picker: &mut ActionPicker, e: &mu
             }
         });
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::Category;
-
-    #[test]
-    fn actions_from_every_driver_land_in_a_sensible_category() {
-        let cases = [
-            ("Left Click", Category::Mouse),
-            ("Backward", Category::Mouse),
-            ("Browser forward", Category::Mouse),
-            ("Double click", Category::Mouse),
-            ("Scroll Up", Category::Scroll),
-            ("Scroll left", Category::Scroll),
-            ("DPI +", Category::Dpi),
-            ("DPI shift (hold)", Category::Dpi),
-            ("Play / pause", Category::Media),
-            ("Media key", Category::Media),
-            ("Next track", Category::Media),
-            ("Combo key", Category::Keyboard),
-            ("Keyboard shortcut", Category::Keyboard),
-            ("Copy (Ctrl+C)", Category::Keyboard),
-            ("Fire button", Category::Macro),
-            ("Macro", Category::Macro),
-            ("Profile cycle", Category::Other),
-            ("Polling Rate Switch", Category::Other),
-            ("Disabled", Category::Other),
-            ("Easy-Shift", Category::Other),
-        ];
-        for (label, want) in cases {
-            assert_eq!(Category::of(label), want, "{label}");
-        }
-    }
 }
 
 fn performance(ui: &mut Ui, groups: &mut [Group], e: &mut Edits) {
@@ -406,24 +375,24 @@ fn polling_rate(ui: &mut Ui, s: &mut Setting, e: &mut Edits) {
 
 /// Stage count, then one row per stage: active marker, DPI and colour.
 fn dpi(ui: &mut Ui, groups: &mut [Group], e: &mut Edits) {
-    if let Some(s) = with_role(groups, Role::StageCount) {
-        if let (Kind::Range { min, max, .. }, Value::Int(n)) = (&s.kind, &mut s.value) {
-            ui.horizontal(|ui| {
-                ui.label(s.label.trim());
-                let before = *n;
-                if ui.add_enabled(*n > *min, egui::Button::new(icon::MINUS)).clicked() {
-                    *n -= 1;
-                }
-                ui.label(RichText::new(n.to_string()).size(size::SECTION).semibold());
-                if ui.add_enabled(*n < *max, egui::Button::new(icon::PLUS)).clicked() {
-                    *n += 1;
-                }
-                if *n != before {
-                    e.changes.push((s.id.clone(), Value::Int(*n)));
-                }
-            });
-            ui.add_space(6.0);
-        }
+    if let Some(s) = with_role(groups, Role::StageCount)
+        && let (Kind::Range { min, max, .. }, Value::Int(n)) = (&s.kind, &mut s.value)
+    {
+        ui.horizontal(|ui| {
+            ui.label(s.label.trim());
+            let before = *n;
+            if ui.add_enabled(*n > *min, egui::Button::new(icon::MINUS)).clicked() {
+                *n -= 1;
+            }
+            ui.label(RichText::new(n.to_string()).size(size::SECTION).semibold());
+            if ui.add_enabled(*n < *max, egui::Button::new(icon::PLUS)).clicked() {
+                *n += 1;
+            }
+            if *n != before {
+                e.changes.push((s.id.clone(), Value::Int(*n)));
+            }
+        });
+        ui.add_space(6.0);
     }
 
     // (id, current, stages it can select, help)
@@ -487,8 +456,7 @@ fn device(ui: &mut Ui, groups: &mut [Group], e: &mut Edits) {
         card(ui, "Reset", |ui| {
             ui.label(RichText::new("Puts every setting on the mouse back to how it left the factory.").weak());
             ui.add_space(4.0);
-            let button = egui::Button::new(RichText::new(format!("{}…", s.label.trim())).color(egui::Color32::WHITE))
-                .fill(theme::DANGER);
+            let button = egui::Button::new(RichText::new(format!("{}…", s.label.trim())).color(egui::Color32::WHITE)).fill(theme::DANGER);
             if ui.add(button).clicked() {
                 match &s.kind {
                     Kind::Action { confirm: Some(q) } => e.confirm = Some((s.id.clone(), q.clone())),
@@ -514,5 +482,39 @@ fn specific(ui: &mut Ui, groups: &mut [Group], brand: &str, e: &mut Edits) {
                 }
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Category;
+
+    #[test]
+    fn actions_from_every_driver_land_in_a_sensible_category() {
+        let cases = [
+            ("Left Click", Category::Mouse),
+            ("Backward", Category::Mouse),
+            ("Browser forward", Category::Mouse),
+            ("Double click", Category::Mouse),
+            ("Scroll Up", Category::Scroll),
+            ("Scroll left", Category::Scroll),
+            ("DPI +", Category::Dpi),
+            ("DPI shift (hold)", Category::Dpi),
+            ("Play / pause", Category::Media),
+            ("Media key", Category::Media),
+            ("Next track", Category::Media),
+            ("Combo key", Category::Keyboard),
+            ("Keyboard shortcut", Category::Keyboard),
+            ("Copy (Ctrl+C)", Category::Keyboard),
+            ("Fire button", Category::Macro),
+            ("Macro", Category::Macro),
+            ("Profile cycle", Category::Other),
+            ("Polling Rate Switch", Category::Other),
+            ("Disabled", Category::Other),
+            ("Easy-Shift", Category::Other),
+        ];
+        for (label, want) in cases {
+            assert_eq!(Category::of(label), want, "{label}");
+        }
     }
 }

@@ -1,19 +1,20 @@
-//! Periphery adapter for Scyrox mice (protocol in the `scyrox` crate).
+//! Periphery adapter for Scyrox mice (protocol in the `scyrox-hid` crate).
 
-use scyrox::{config, device, keys, protocol};
+use scyrox_hid::{config, device, keys, protocol};
 
 use std::time::Duration;
 
 use anyhow::{Result, bail};
 use periphery_core::hid::{self, Api, Filter};
-use periphery_core::{
-    Device, DeviceInfo, DeviceKind, ButtonPos, Driver, Group, Kind, Role, Setting, Snapshot, Value, async_trait,
-};
+use periphery_core::{ButtonPos, Device, DeviceInfo, DeviceKind, Driver, Group, Kind, Role, Setting, Snapshot, Value, async_trait};
 
 use config::{ANGLE_TUNE_RANGE, Change, KEY_NAMES, MAX_DEBOUNCE, PROFILES, REPORT_RATES, SLEEP_OPTIONS, STAGES};
 use device::Mouse;
 use keys::{HidKey, KEY_TABLE, MEDIA_TABLE, MOUSE_BUTTONS};
 use protocol::{FIRE_INTERVAL, FIRE_TIMES, KeyAction, Macro, MacroEvent, Sensor, Shortcut, cycle, pair};
+
+/// The 8K receiver, the one tested on real hardware.
+const TESTED_PID: u16 = 0xF5F7;
 
 pub struct ScyroxDriver;
 
@@ -31,9 +32,7 @@ impl Driver for ScyroxDriver {
     }
 
     async fn discover(&self, api: &Api) -> Vec<Result<Box<dyn Device>>> {
-        let present = api.devices().any(|d| {
-            d.vendor_id == protocol::VENDOR_ID && protocol::PRODUCT_IDS.contains(&d.product_id)
-        });
+        let present = api.devices().any(|d| d.vendor_id == protocol::VENDOR_ID && protocol::PRODUCT_IDS.contains(&d.product_id));
         if !present {
             return Vec::new();
         }
@@ -59,17 +58,14 @@ const CHOICE_SPECIAL: i64 = 200;
 
 impl ScyroxDevice {
     fn new(mouse: Mouse) -> Self {
-        let model = if mouse.product.is_empty() {
-            format!("mouse ({:04X})", mouse.product_id)
-        } else {
-            mouse.product.clone()
-        };
+        let model = if mouse.product.is_empty() { format!("mouse ({:04X})", mouse.product_id) } else { mouse.product.clone() };
         let info = DeviceInfo {
             brand: "Scyrox".into(),
             model,
             kind: DeviceKind::Mouse,
             vid: protocol::VENDOR_ID,
             pid: mouse.product_id,
+            experimental: mouse.product_id != TESTED_PID,
         };
         ScyroxDevice { mouse, info, last: None }
     }
@@ -101,6 +97,14 @@ impl ScyroxDevice {
             None => (id, None),
         };
         let idx = || index.ok_or_else(|| anyhow::anyhow!("missing index in {id}"));
+        // Settings lists are indexed by button, so check before looking anything up.
+        let key_idx = || -> Result<u8> {
+            let k = idx()?;
+            if k >= config::KEYS {
+                bail!("no button {k}");
+            }
+            Ok(k)
+        };
         let small = |v: &Value| -> Result<u8> { Ok(v.int()?.clamp(0, 255) as u8) };
         Ok(Some(match name {
             "profile" => Change::Profile(small(value)?),
@@ -120,7 +124,7 @@ impl ScyroxDevice {
             "sleep" => Change::SleepSecs(value.int()? as u32),
             "long_range" => Change::LongRange(value.bool()?),
             "key" => {
-                let k = idx()?;
+                let k = key_idx()?;
                 let v = value.int()?;
                 let current = self.settings().map(|s| s.keys[k as usize]);
                 match v {
@@ -148,10 +152,8 @@ impl ScyroxDevice {
                 }
             }
             "fire_interval" | "fire_times" => {
-                let k = idx()?;
-                let Some(KeyAction::Fire { mut interval, mut times }) =
-                    self.settings().map(|s| s.keys[k as usize])
-                else {
+                let k = key_idx()?;
+                let Some(KeyAction::Fire { mut interval, mut times }) = self.settings().map(|s| s.keys[k as usize]) else {
                     bail!("button {k} is not a fire button");
                 };
                 if name == "fire_interval" {
@@ -171,13 +173,13 @@ impl ScyroxDevice {
             "media" => Change::Shortcut(idx()?, Shortcut::media(value.int()? as u16)),
             "macro" => {
                 let Value::Text(t) = value else { bail!("macro needs text") };
-                let k = idx()?;
+                let k = key_idx()?;
                 let (mut m, c) = self.current_macro(k);
                 m.events = parse_events(t)?;
                 Change::Macro(k, m, c)
             }
             "macro_repeat" => {
-                let k = idx()?;
+                let k = key_idx()?;
                 let (m, _) = self.current_macro(k);
                 Change::Macro(k, m, small(value)?)
             }
@@ -208,10 +210,7 @@ fn key_token(k: HidKey) -> String {
     match k.kind {
         4 => {
             let names = ["left", "right", "middle", "back", "forward"];
-            MOUSE_BUTTONS
-                .iter()
-                .position(|(_, v)| *v == k.value)
-                .map_or_else(|| k.label(), |i| format!("mouse-{}", names[i]))
+            MOUSE_BUTTONS.iter().position(|(_, v)| *v == k.value).map_or_else(|| k.label(), |i| format!("mouse-{}", names[i]))
         }
         2 => format!("media:{}", k.label().to_lowercase().replace(' ', "_")),
         _ => KEY_TABLE
@@ -222,11 +221,7 @@ fn key_token(k: HidKey) -> String {
 }
 
 fn events_to_text(events: &[MacroEvent]) -> String {
-    events
-        .iter()
-        .map(|e| format!("{}{}@{}", if e.press { "+" } else { "-" }, key_token(e.key), e.delay_ms))
-        .collect::<Vec<_>>()
-        .join(" ")
+    events.iter().map(|e| format!("{}{}@{}", if e.press { "+" } else { "-" }, key_token(e.key), e.delay_ms)).collect::<Vec<_>>().join(" ")
 }
 
 /// Parses "+Key", "-Key" or "Key" (tap) tokens, each with an optional "@ms".
@@ -258,19 +253,6 @@ fn parse_events(text: &str) -> Result<Vec<MacroEvent>> {
         bail!("a macro holds at most {} events", Macro::MAX_EVENTS);
     }
     Ok(out)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn macro_text_roundtrip() {
-        let events = parse_events("+ShiftLeft H -ShiftLeft i@50 mouse-left media:play/pause").unwrap();
-        assert_eq!(events.len(), 10);
-        let text = events_to_text(&events);
-        assert_eq!(parse_events(&text).unwrap(), events);
-    }
 }
 
 /// Rounds to the nearest DPI the sensor can represent.
@@ -331,73 +313,83 @@ impl Device for ScyroxDevice {
         };
         let s = &online.settings;
         let (level, charging, mv) = online.battery;
-        out.status.push((
-            "Battery".into(),
-            format!("{level}%{} ({mv} mV)", if charging { " charging" } else { "" }),
-        ));
+        out.status.push(("Battery".into(), format!("{level}%{} ({mv} mV)", if charging { " charging" } else { "" })));
         out.status.push(("Firmware".into(), online.firmware.clone()));
         out.status.push(("Sensor".into(), format!("{:?}", snap.sensor)));
 
         if let Some(p) = online.profile {
             let mut g = Group::new("Profile");
-            g.push_as(Role::Profile, Setting::new(
-                "profile",
-                "Onboard profile",
-                Kind::choice((0..PROFILES as i64).map(|i| (i, format!("Profile {}", i + 1)))),
-                Value::Int(p as i64),
-            ));
+            g.push_as(
+                Role::Profile,
+                Setting::new(
+                    "profile",
+                    "Onboard profile",
+                    Kind::choice((0..PROFILES as i64).map(|i| (i, format!("Profile {}", i + 1)))),
+                    Value::Int(p as i64),
+                ),
+            );
             out.groups.push(g);
         }
 
         let mut perf = Group::new("Performance");
         let max_rate = snap.info.max_report_rate();
-        perf.push_as(Role::PollingRate, Setting::new(
-            "rate",
-            "Polling rate",
-            Kind::choice(
-                REPORT_RATES.iter().filter(|r| **r <= max_rate).map(|r| (*r as i64, format!("{r} Hz"))),
+        perf.push_as(
+            Role::PollingRate,
+            Setting::new(
+                "rate",
+                "Polling rate",
+                Kind::choice(REPORT_RATES.iter().filter(|r| **r <= max_rate).map(|r| (*r as i64, format!("{r} Hz")))),
+                Value::Int(s.report_rate as i64),
             ),
-            Value::Int(s.report_rate as i64),
-        ));
-        perf.push_as(Role::StageCount, Setting::new("stages", "DPI stages", Kind::range(1, STAGES as i64), Value::Int(s.stage_count as i64)));
-        perf.push_as(Role::ActiveStage, Setting::new(
-            "stage",
-            "Active stage",
-            Kind::choice((0..s.stage_count as i64).map(|i| (i, format!("Stage {}", i + 1)))),
-            Value::Int(s.current_stage as i64),
-        ));
+        );
+        perf.push_as(
+            Role::StageCount,
+            Setting::new("stages", "DPI stages", Kind::range(1, STAGES as i64), Value::Int(s.stage_count as i64)),
+        );
+        perf.push_as(
+            Role::ActiveStage,
+            Setting::new(
+                "stage",
+                "Active stage",
+                Kind::choice((0..s.stage_count as i64).map(|i| (i, format!("Stage {}", i + 1)))),
+                Value::Int(s.current_stage as i64),
+            ),
+        );
         out.groups.push(perf);
 
         let mut dpi = Group::new("DPI");
         let step = if snap.sensor == Sensor::Paw3950 { 50 } else { 1 };
         for i in 0..s.stage_count as usize {
-            dpi.push_as(Role::Dpi(i as u8), Setting::new(
-                format!("dpi.{i}"),
-                format!("Stage {} DPI", i + 1),
-                Kind::range_unit(step, snap.sensor.max_dpi() as i64, step, 1.0, " DPI"),
-                Value::Int(s.dpis[i].0 as i64),
-            ));
-            dpi.push_as(Role::StageColor(i as u8), Setting::new(
-                format!("color.{i}"),
-                format!("Stage {} colour", i + 1),
-                Kind::Color,
-                Value::Color(s.colors[i]),
-            ));
+            dpi.push_as(
+                Role::Dpi(i as u8),
+                Setting::new(
+                    format!("dpi.{i}"),
+                    format!("Stage {} DPI", i + 1),
+                    Kind::range_unit(step, snap.sensor.max_dpi() as i64, step, 1.0, " DPI"),
+                    Value::Int(s.dpis[i].0 as i64),
+                ),
+            );
+            dpi.push_as(
+                Role::StageColor(i as u8),
+                Setting::new(format!("color.{i}"), format!("Stage {} colour", i + 1), Kind::Color, Value::Color(s.colors[i])),
+            );
         }
         out.groups.push(dpi);
 
         let mut sensor = Group::new("Sensor");
-        sensor.push_as(Role::LiftOff, Setting::new(
-            "lod",
-            "Lift-off distance",
-            Kind::choice(config::lod_options(snap.sensor).iter().map(|(v, l)| (*v as i64, *l))),
-            Value::Int(s.lod as i64),
-        ));
+        sensor.push_as(
+            Role::LiftOff,
+            Setting::new(
+                "lod",
+                "Lift-off distance",
+                Kind::choice(config::lod_options(snap.sensor).iter().map(|(v, l)| (*v as i64, *l))),
+                Value::Int(s.lod as i64),
+            ),
+        );
         sensor.push_as(Role::MotionSync, Setting::toggle("motion_sync", "Motion sync", s.motion_sync));
         sensor.push_as(
             Role::AngleSnap,
-            Setting::toggle("angle_snap", "Angle snapping", s.angle_snap)
-                .help("Straightens slightly diagonal movements"),
+            Setting::toggle("angle_snap", "Angle snapping", s.angle_snap).help("Straightens slightly diagonal movements"),
         );
         sensor.push_as(Role::Ripple, Setting::toggle("ripple", "Ripple control", s.ripple));
         if let Some(v) = s.competition {
@@ -407,10 +399,7 @@ impl Device for ScyroxDevice {
             );
         }
         if let Some(v) = s.scan_20k {
-            sensor.push(
-                Setting::toggle("scan_20k", "20K FPS scanning", v)
-                    .help("Requires competition mode"),
-            );
+            sensor.push(Setting::toggle("scan_20k", "20K FPS scanning", v).help("Requires competition mode"));
         }
         if let Some(v) = s.angle_tune {
             sensor.push(Setting::new(
@@ -430,8 +419,7 @@ impl Device for ScyroxDevice {
         let mut buttons = Group::new("Buttons");
         for (k, name) in KEY_NAMES.iter().enumerate() {
             let (value, special) = button_choice(s.keys[k], s, k);
-            let mut options: Vec<(i64, String)> =
-                KeyAction::SIMPLE.iter().enumerate().map(|(i, a)| (i as i64, a.label())).collect();
+            let mut options: Vec<(i64, String)> = KeyAction::SIMPLE.iter().enumerate().map(|(i, a)| (i as i64, a.label())).collect();
             options.push((CHOICE_FIRE, "Fire button".into()));
             options.push((CHOICE_COMBO, "Combo key".into()));
             options.push((CHOICE_MEDIA, "Media key".into()));
@@ -494,17 +482,15 @@ impl Device for ScyroxDevice {
                         Setting::new(format!("macro.{k}"), "  Macro", Kind::Text { max_len: 2000 }, Value::Text(events))
                             .help("Events separated by spaces: +Key press, -Key release, Key tap, @ms delay after, e.g. +ShiftLeft H -ShiftLeft I@50. Mouse buttons: mouse-left …"),
                     );
-                    let mut repeats: Vec<(i64, String)> = [1u8, 2, 3, 5, 10]
-                        .iter()
-                        .map(|n| (*n as i64, cycle::label(*n)))
-                        .collect();
+                    let mut repeats: Vec<(i64, String)> = [1u8, 2, 3, 5, 10].iter().map(|n| (*n as i64, cycle::label(*n))).collect();
                     for m in [cycle::WHILE_HELD, cycle::UNTIL_ANY_KEY, cycle::UNTIL_PRESSED_AGAIN] {
                         repeats.push((m as i64, cycle::label(m)));
                     }
                     if !repeats.iter().any(|(v, _)| *v == c as i64) {
                         repeats.push((c as i64, cycle::label(c)));
                     }
-                    buttons.push_as(opt, Setting::new(format!("macro_repeat.{k}"), "  Repeat", Kind::Choice(repeats), Value::Int(c as i64)));
+                    buttons
+                        .push_as(opt, Setting::new(format!("macro_repeat.{k}"), "  Repeat", Kind::Choice(repeats), Value::Int(c as i64)));
                 }
                 _ => {}
             }
@@ -512,18 +498,20 @@ impl Device for ScyroxDevice {
         out.groups.push(buttons);
 
         let mut power = Group::new("Power & wireless");
-        power.push_as(Role::Sleep, Setting::new(
-            "sleep",
-            "Sleep after",
-            Kind::choice(SLEEP_OPTIONS.iter().map(|s| (*s as i64, fmt_secs(*s)))),
-            Value::Int(s.sleep_secs as i64),
-        ));
+        power.push_as(
+            Role::Sleep,
+            Setting::new(
+                "sleep",
+                "Sleep after",
+                Kind::choice(SLEEP_OPTIONS.iter().map(|s| (*s as i64, fmt_secs(*s)))),
+                Value::Int(s.sleep_secs as i64),
+            ),
+        );
         if !wired {
             if let Some(lr) = online.long_range {
                 power.push_as(
                     Role::Wireless,
-                    Setting::toggle("long_range", "Long-range mode", lr)
-                        .help("Stronger signal at distance; shortens battery life"),
+                    Setting::toggle("long_range", "Long-range mode", lr).help("Stronger signal at distance; shortens battery life"),
                 );
             }
             power.push_as(Role::Wireless, Setting::action(
@@ -555,5 +543,18 @@ impl Device for ScyroxDevice {
 
     async fn poll_changes(&mut self) -> Result<bool> {
         Ok(self.mouse.poll_status().await?.is_some())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn macro_text_roundtrip() {
+        let events = parse_events("+ShiftLeft H -ShiftLeft i@50 mouse-left media:play/pause").unwrap();
+        assert_eq!(events.len(), 10);
+        let text = events_to_text(&events);
+        assert_eq!(parse_events(&text).unwrap(), events);
     }
 }

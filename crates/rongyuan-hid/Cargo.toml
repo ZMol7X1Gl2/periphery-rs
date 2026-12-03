@@ -1,10 +1,13 @@
 [package]
-name = "rongyuan"
+name = "rongyuan-hid"
 description = "Protocol library for Rongyuan-firmware mice such as the Ajazz AJ179 and AJ159 series (wire format recovered from the qmk.top web driver)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+keywords = ["ajazz", "rongyuan", "mouse", "hid"]
+categories.workspace = true
 
 [dependencies]
 anyhow.workspace = true

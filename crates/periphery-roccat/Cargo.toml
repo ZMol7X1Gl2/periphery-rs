@@ -5,8 +5,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../../README.md"
+homepage.workspace = true
+keywords = ["roccat", "mouse", "peripherals"]
+categories.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-periphery-core = { path = "../periphery-core" }
-roccat = { path = "../roccat" }
+periphery-core.workspace = true
+roccat-hid.workspace = true

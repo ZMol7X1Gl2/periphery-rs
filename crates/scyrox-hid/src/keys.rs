@@ -7,13 +7,8 @@ pub struct HidKey {
     pub value: u16,
 }
 
-pub const MOUSE_BUTTONS: [(&str, u16); 5] = [
-    ("Mouse Left", 0x01),
-    ("Mouse Right", 0x02),
-    ("Mouse Middle", 0x04),
-    ("Mouse Back", 0x08),
-    ("Mouse Forward", 0x10),
-];
+pub const MOUSE_BUTTONS: [(&str, u16); 5] =
+    [("Mouse Left", 0x01), ("Mouse Right", 0x02), ("Mouse Middle", 0x04), ("Mouse Back", 0x08), ("Mouse Forward", 0x10)];
 
 impl HidKey {
     pub const fn new(kind: u8, value: u16) -> Self {
@@ -28,10 +23,7 @@ impl HidKey {
         let found = match self.kind {
             2 => MEDIA_TABLE.iter().find(|(_, v)| *v == self.value).map(|(l, _)| *l),
             4 => MOUSE_BUTTONS.iter().find(|(_, v)| *v == self.value).map(|(l, _)| *l),
-            _ => KEY_TABLE
-                .iter()
-                .find(|(_, _, k, v)| *k == self.kind && *v == self.value)
-                .map(|(_, l, _, _)| *l),
+            _ => KEY_TABLE.iter().find(|(_, _, k, v)| *k == self.kind && *v == self.value).map(|(_, l, _, _)| *l),
         };
         found.map_or_else(|| format!("{}:{:#06x}", self.kind, self.value), str::to_string)
     }
@@ -60,10 +52,7 @@ impl HidKey {
             return Some(HidKey::new(4, MOUSE_BUTTONS[i].1));
         }
         if let Some(m) = alias.strip_prefix("media:") {
-            return MEDIA_TABLE
-                .iter()
-                .find(|(n, _)| n.to_ascii_lowercase() == m)
-                .map(|(_, v)| HidKey::new(2, *v));
+            return MEDIA_TABLE.iter().find(|(n, _)| n.to_ascii_lowercase() == m).map(|(_, v)| HidKey::new(2, *v));
         }
         KEY_TABLE
             .iter()

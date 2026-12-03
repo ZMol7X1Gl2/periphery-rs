@@ -1,8 +1,8 @@
 //! Command-line access to every supported device.
 
 use anyhow::{Context, Result, bail};
-use periphery_core::backup::{self, Backup};
 use periphery::request;
+use periphery_core::backup::{self, Backup};
 use periphery_core::hid::Api;
 use periphery_core::unknown::unknown_devices;
 use periphery_core::{Device, Kind, Snapshot, Value, discover_all};
@@ -17,6 +17,16 @@ const USAGE: &str = "usage:
   periphery-cli backup <device> <file.json>
   periphery-cli restore <device> <file.json> [--dry-run]
   periphery-cli diag                                   (read-only protocol details for bug reports)";
+
+/// Says so on stderr before writing to a device the driver wasn't tested on.
+fn warn_experimental(d: &dyn Device) {
+    if d.info().experimental {
+        eprintln!(
+            "warning: support for the {} is experimental (not tested on this device yet); back up first with `backup`",
+            d.info().title()
+        );
+    }
+}
 
 fn main() -> Result<()> {
     pollster::block_on(run())
@@ -51,11 +61,18 @@ async fn run() -> Result<()> {
             }
             let unknown: Vec<_> = unknown_devices(&api, &periphery::drivers()).into_iter().filter(|u| u.is_configurable()).collect();
             if !unknown.is_empty() {
-                println!("
-not supported yet (request support with the link):");
+                println!(
+                    "
+not supported yet (request support with the link):"
+                );
                 for u in &unknown {
-                    println!("  {} {}
-    {}", u.id(), u.name(), request::new_issue_url(u, &format!("cli, {}", std::env::consts::OS)));
+                    println!(
+                        "  {} {}
+    {}",
+                        u.id(),
+                        u.name(),
+                        request::new_issue_url(u, &format!("cli, {}", std::env::consts::OS))
+                    );
                 }
             }
         }
@@ -66,6 +83,7 @@ not supported yet (request support with the link):");
         Some("set") => {
             let i = pick(&mut devices, args.get(1))?;
             let (Some(id), Some(raw)) = (args.get(2), args.get(3)) else { bail!(USAGE) };
+            warn_experimental(devices[i].as_ref());
             let snap = devices[i].snapshot().await?;
             let Some(setting) = snap.find(id) else { bail!("unknown setting {id}") };
             let value = parse_value(&setting.kind, raw)?;
@@ -81,9 +99,7 @@ not supported yet (request support with the link):");
             let Some(labels) = km.labels.get(layer) else { bail!("no layer {layer}") };
             println!("{}", km.layer_names[layer]);
             for r in 0..km.rows as usize {
-                let row: Vec<String> = (0..km.cols as usize)
-                    .map(|c| format!("{:>7}", labels[r * km.cols as usize + c]))
-                    .collect();
+                let row: Vec<String> = (0..km.cols as usize).map(|c| format!("{:>7}", labels[r * km.cols as usize + c])).collect();
                 println!("{}", row.join(""));
             }
         }
@@ -92,6 +108,12 @@ not supported yet (request support with the link):");
             let nums: Vec<u8> = args[2..5.min(args.len())].iter().map(|s| s.parse()).collect::<Result<_, _>>()?;
             let [layer, row, col] = nums[..] else { bail!(USAGE) };
             let code = u16::from_str_radix(args.get(5).context(USAGE)?.trim_start_matches("0x"), 16)?;
+            let snap = devices[i].snapshot().await?;
+            let Some(km) = snap.keymap else { bail!("this device has no keymap") };
+            if layer as usize >= km.codes.len() || row >= km.rows || col >= km.cols {
+                bail!("no key at layer {layer} row {row} col {col}: the device has {} layers of {}x{}", km.codes.len(), km.rows, km.cols);
+            }
+            warn_experimental(devices[i].as_ref());
             devices[i].set_key(layer, row, col, code).await?;
             println!("ok");
         }
@@ -113,6 +135,14 @@ not supported yet (request support with the link):");
                 bail!("unknown per-key setting {id}");
             };
             let value = if raw == "default" { None } else { Some(parse_value(&prop.kind, raw)?) };
+            if let Some(v) = &value {
+                prop.kind.check(&prop.label, v)?;
+            }
+            let km = snap.keymap.as_ref().expect("found the property in it");
+            if let Some((r, c)) = keys.iter().find(|(r, c)| *r >= km.rows || *c >= km.cols) {
+                bail!("no key at row {r} col {c}: the device has {}x{}", km.rows, km.cols);
+            }
+            warn_experimental(devices[i].as_ref());
             devices[i].set_key_property(id, &keys, value.as_ref()).await?;
             println!("ok");
         }
@@ -121,13 +151,22 @@ not supported yet (request support with the link):");
             let file = args.get(2).context(USAGE)?;
             let b = Backup::capture(devices[i].as_mut()).await?;
             std::fs::write(file, b.to_json())?;
-            println!("saved {} settings, {} keymap layers, {} per-key settings, {} pair lists to {file}", b.settings.len(), b.keymap.as_ref().map_or(0, Vec::len), b.key_properties.len(), b.pairs.len());
+            println!(
+                "saved {} settings, {} keymap layers, {} per-key settings, {} pair lists to {file}",
+                b.settings.len(),
+                b.keymap.as_ref().map_or(0, Vec::len),
+                b.key_properties.len(),
+                b.pairs.len()
+            );
         }
         Some("restore") => {
             let i = pick(&mut devices, args.get(1))?;
             let file = args.get(2).context(USAGE)?;
             let dry = args.iter().any(|a| a == "--dry-run");
             let b = Backup::from_json(&std::fs::read_to_string(file)?)?;
+            if !dry {
+                warn_experimental(devices[i].as_ref());
+            }
             let r = backup::restore(devices[i].as_mut(), &b, dry).await?;
             let verb = if dry { "would change" } else { "changed" };
             println!("{verb} {} value(s)", r.applied.len());
@@ -171,11 +210,13 @@ fn print_snapshot(s: &Snapshot) {
         println!("\n[{}]", g.label);
         for st in &g.settings {
             let v = match (&st.kind, &st.value) {
-                (Kind::Choice(opts), Value::Int(x)) => {
-                    opts.iter().find(|(o, _)| o == x).map_or(x.to_string(), |(_, l)| l.clone())
-                }
+                (Kind::Choice(opts), Value::Int(x)) => opts.iter().find(|(o, _)| o == x).map_or(x.to_string(), |(_, l)| l.clone()),
                 (Kind::Range { scale, unit, .. }, Value::Int(x)) => {
-                    if *scale == 1.0 { format!("{x}{unit}") } else { format!("{:.1}{unit}", *x as f64 * scale) }
+                    if *scale == 1.0 {
+                        format!("{x}{unit}")
+                    } else {
+                        format!("{:.1}{unit}", *x as f64 * scale)
+                    }
                 }
                 (_, Value::Bool(b)) => (if *b { "on" } else { "off" }).into(),
                 (_, Value::Color([r, g, b])) => format!("#{r:02x}{g:02x}{b:02x}"),
@@ -241,8 +282,11 @@ async fn diag(api: &Api) -> Result<()> {
                 continue;
             }
         };
-        println!("
-logitech index {:#04x} on {:04x}, HID++ {}.{}", dev.index, dev.product_id, dev.protocol.0, dev.protocol.1);
+        println!(
+            "
+logitech index {:#04x} on {:04x}, HID++ {}.{}",
+            dev.index, dev.product_id, dev.protocol.0, dev.protocol.1
+        );
         let show = |label: &str, r: anyhow::Result<String>| match r {
             Ok(v) => println!("  {label:<14} {v}"),
             Err(e) => println!("  {label:<14} ERROR {e:#}"),

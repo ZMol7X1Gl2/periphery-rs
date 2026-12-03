@@ -58,7 +58,10 @@ pub enum Binding {
     /// Mouse buttons as a bitmask: 1 left, 2 right, 4 middle, 8 back, 16 forward.
     Mouse(u16),
     /// Keyboard key: modifier bitmask and HID usage.
-    Key { modifiers: u8, key: u8 },
+    Key {
+        modifiers: u8,
+        key: u8,
+    },
     /// Consumer-page usage (media keys).
     Consumer(u16),
     Special(u8),
@@ -112,8 +115,15 @@ pub enum Led {
     Off,
     Static([u8; 3]),
     /// Colour cycle; `period` in ms, `brightness` 1-100.
-    Cycle { period: u16, brightness: u8 },
-    Breathe { color: [u8; 3], period: u16, brightness: u8 },
+    Cycle {
+        period: u16,
+        brightness: u8,
+    },
+    Breathe {
+        color: [u8; 3],
+        period: u16,
+        brightness: u8,
+    },
     Raw([u8; LED_LEN]),
 }
 
@@ -336,7 +346,8 @@ mod tests {
         let head = [0x01, 0x01, 0x00, 0x90, 0x01, 0x58, 0x02, 0x40, 0x06, 0x80, 0x0c, 0x00, 0x19];
         s[..13].copy_from_slice(&head);
         s[17] = 0x00;
-        let buttons = [0x80, 0x01, 0x00, 0x01, 0x80, 0x01, 0x00, 0x02, 0x80, 0x01, 0x00, 0x04, 0x80, 0x01, 0x00, 0x08, 0x80, 0x01, 0x00, 0x10];
+        let buttons =
+            [0x80, 0x01, 0x00, 0x01, 0x80, 0x01, 0x00, 0x02, 0x80, 0x01, 0x00, 0x04, 0x80, 0x01, 0x00, 0x08, 0x80, 0x01, 0x00, 0x10];
         s[0x20..0x34].copy_from_slice(&buttons);
         s[0x60..0x74].copy_from_slice(&buttons);
         let name: Vec<u8> = "PROFILE_NAME_DEFAULT".encode_utf16().flat_map(|u| u.to_le_bytes()).collect();

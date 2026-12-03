@@ -147,6 +147,7 @@ impl LogitechMouse {
             kind: DeviceKind::Mouse,
             vid: logitech_hidpp::VENDOR_ID,
             pid: dev.product_id,
+            experimental: false,
         };
         let live_leds = vec![None; zones.len()];
         Ok(LogitechMouse { dev, info, onboard, edit_sector: None, profile: None, zones, live_leds, led_control: false })
@@ -233,10 +234,9 @@ impl LogitechMouse {
             let dpis: Vec<String> = (0..DPI_STAGES).map(|i| p.dpi(i)).filter(|d| *d != 0).map(|d| d.to_string()).collect();
             g.push(info_row("rom.dpi", "DPI stages", dpis.join(" / ")));
             g.push(info_row("rom.default", "Default stage", format!("Stage {}", p.default_dpi_stage() + 1)));
-            g.push(
-                info_row("rom.note", "Editing", "Not available yet".into())
-                    .help("This mouse only has its factory profiles, which are read-only. Saving a profile once with G HUB creates editable copies."),
-            );
+            g.push(info_row("rom.note", "Editing", "Not available yet".into()).help(
+                "This mouse only has its factory profiles, which are read-only. Saving a profile once with G HUB creates editable copies.",
+            ));
             out.groups.push(g);
             return Ok(());
         }
@@ -247,13 +247,19 @@ impl LogitechMouse {
         let mut g = Group::new(format!("Profile {sector}"));
         g.push(Setting::new("p.name", "Name", Kind::Text { max_len: NAME_LEN }, Value::Text(p.name())));
         if !intervals.is_empty() {
-            g.push(tag(Setting::new("p.rate", "Polling rate", Self::rate_kind(intervals), Value::Int(p.report_interval() as i64)), Role::PollingRate));
+            g.push(tag(
+                Setting::new("p.rate", "Polling rate", Self::rate_kind(intervals), Value::Int(p.report_interval() as i64)),
+                Role::PollingRate,
+            ));
         }
         if let Some(d) = dpi {
             for i in 0..DPI_STAGES {
                 let v = p.dpi(i);
                 if v != 0 {
-                    g.push(tag(Setting::new(format!("p.dpi.{i}"), format!("DPI stage {}", i + 1), Self::dpi_kind(d), Value::Int(v as i64)), Role::Dpi(i as u8)));
+                    g.push(tag(
+                        Setting::new(format!("p.dpi.{i}"), format!("DPI stage {}", i + 1), Self::dpi_kind(d), Value::Int(v as i64)),
+                        Role::Dpi(i as u8),
+                    ));
                 }
             }
         }
@@ -359,7 +365,10 @@ impl Device for LogitechMouse {
                 );
             }
             if !rates.is_empty() {
-                g.push_as(Role::PollingRate, Setting::new("live.rate", "Polling rate", Self::hz_kind(&rates), Value::Int(self.dev.report_rate().await? as i64)));
+                g.push_as(
+                    Role::PollingRate,
+                    Setting::new("live.rate", "Polling rate", Self::hz_kind(&rates), Value::Int(self.dev.report_rate().await? as i64)),
+                );
             }
             for i in 0..self.zones.len() {
                 let zone = self.zones[i].clone();
@@ -421,10 +430,10 @@ impl Device for LogitechMouse {
                     }
                     self.led_control = false;
                 }
-                if mode == Mode::Onboard {
-                    if let Some(s) = self.edit_sector {
-                        self.dev.set_current_profile(s).await?;
-                    }
+                if mode == Mode::Onboard
+                    && let Some(s) = self.edit_sector
+                {
+                    self.dev.set_current_profile(s).await?;
                 }
                 Ok(())
             }
@@ -439,16 +448,30 @@ impl Device for LogitechMouse {
                 Ok(())
             }
             ("p", "name") => match value {
-                Value::Text(t) => self.edit_profile(|p| Ok(p.set_name(t))).await,
+                Value::Text(t) => {
+                    self.edit_profile(|p| {
+                        let _: () = p.set_name(t);
+                        Ok(())
+                    })
+                    .await
+                }
                 _ => bail!("name must be text"),
             },
             ("p", "rate") => {
                 let ms = value.int()? as u8;
-                self.edit_profile(|p| Ok(p.set_report_interval(ms))).await
+                self.edit_profile(|p| {
+                    let _: () = p.set_report_interval(ms);
+                    Ok(())
+                })
+                .await
             }
             ("p", "default") => {
                 let i = value.int()? as u8;
-                self.edit_profile(|p| Ok(p.set_default_dpi_stage(i))).await?;
+                self.edit_profile(|p| {
+                    let _: () = p.set_default_dpi_stage(i);
+                    Ok(())
+                })
+                .await?;
                 // The mouse only applies the default stage when a profile
                 // loads; switch the running stage too when it's the active one.
                 if self.dev.mode().await? == Mode::Onboard && Some(self.dev.current_profile().await?) == self.edit_sector {
@@ -458,7 +481,11 @@ impl Device for LogitechMouse {
             }
             ("p", "shift") => {
                 let i = value.int()? as u8;
-                self.edit_profile(|p| Ok(p.set_shift_dpi_stage(i))).await
+                self.edit_profile(|p| {
+                    let _: () = p.set_shift_dpi_stage(i);
+                    Ok(())
+                })
+                .await
             }
             ("p", "factory") => {
                 let (Some(info), Some(sector)) = (self.onboard, self.edit_sector) else { bail!("no profile") };
@@ -467,17 +494,22 @@ impl Device for LogitechMouse {
                 self.edit_profile(|p| {
                     *p = factory;
                     Ok(())
-                }).await
+                })
+                .await
             }
             ("p.dpi", stage) => {
                 let stage: usize = stage.parse()?;
                 let dpi = value.int()? as u16;
-                if let Some(d) = self.dev.dpi_info().await? {
-                    if dpi < d.min || dpi > d.max {
-                        bail!("DPI must be {}-{}", d.min, d.max);
-                    }
+                if let Some(d) = self.dev.dpi_info().await?
+                    && (dpi < d.min || dpi > d.max)
+                {
+                    bail!("DPI must be {}-{}", d.min, d.max);
                 }
-                self.edit_profile(|p| Ok(p.set_dpi(stage, dpi))).await
+                self.edit_profile(|p| {
+                    let _: () = p.set_dpi(stage, dpi);
+                    Ok(())
+                })
+                .await
             }
             ("p.button", i) => {
                 let i: usize = i.parse()?;
@@ -487,7 +519,11 @@ impl Device for LogitechMouse {
                     v if v >= SPECIAL_BASE => Binding::Special((v - SPECIAL_BASE) as u8),
                     v => Binding::Mouse(v as u16),
                 };
-                self.edit_profile(|p| Ok(p.set_button(i, binding))).await
+                self.edit_profile(|p| {
+                    let _: () = p.set_button(i, binding);
+                    Ok(())
+                })
+                .await
             }
             _ => bail!("unknown setting {id}"),
         }

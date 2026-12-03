@@ -8,7 +8,7 @@ use std::fmt;
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
 
-use crate::{Device, KeyPair, Kind, Snapshot, Value};
+use crate::{Device, KeyPair, Kind, Role, Snapshot, Value};
 
 const FORMAT: u32 = 1;
 
@@ -32,20 +32,16 @@ fn writable(kind: &Kind) -> bool {
 }
 
 /// Profile selectors are restored first: other values belong to a profile.
-fn is_profile(id: &str) -> bool {
-    id == "profile" || id.ends_with(".profile")
+/// Mice tag theirs with [`Role::Profile`]; others use the id `profile`.
+fn is_profile(snap: &Snapshot, id: &str) -> bool {
+    snap.find(id).is_some_and(|s| s.role == Some(Role::Profile)) || id == "profile" || id.ends_with(".profile")
 }
 
 impl Backup {
     pub async fn capture(dev: &mut dyn Device) -> Result<Backup> {
         let snap = dev.snapshot().await?;
-        let settings: Vec<(String, Value)> = snap
-            .groups
-            .iter()
-            .flat_map(|g| &g.settings)
-            .filter(|s| writable(&s.kind))
-            .map(|s| (s.id.clone(), s.value.clone()))
-            .collect();
+        let settings: Vec<(String, Value)> =
+            snap.groups.iter().flat_map(|g| &g.settings).filter(|s| writable(&s.kind)).map(|s| (s.id.clone(), s.value.clone())).collect();
         if settings.is_empty() && snap.keymap.is_none() {
             bail!("{}", snap.notice.unwrap_or_else(|| "this device has nothing to back up".into()));
         }
@@ -61,17 +57,9 @@ impl Backup {
             keymap: km.map(|k| k.codes.clone()),
             cols: km.map_or(0, |k| k.cols),
             key_properties: km
-                .map(|k| {
-                    k.properties
-                        .iter()
-                        .filter(|p| writable(&p.kind))
-                        .map(|p| (p.id.clone(), p.values.clone()))
-                        .collect()
-                })
+                .map(|k| k.properties.iter().filter(|p| writable(&p.kind)).map(|p| (p.id.clone(), p.values.clone())).collect())
                 .unwrap_or_default(),
-            pairs: km
-                .map(|k| k.pair_lists.iter().map(|l| (l.id.clone(), l.pairs.clone())).collect())
-                .unwrap_or_default(),
+            pairs: km.map(|k| k.pair_lists.iter().map(|l| (l.id.clone(), l.pairs.clone())).collect()).unwrap_or_default(),
         })
     }
 
@@ -91,10 +79,22 @@ impl Backup {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     Setting(String, Value),
-    Key { layer: u8, row: u8, col: u8, code: u16 },
-    KeyProperty { id: String, keys: Vec<(u8, u8)>, value: Value },
+    Key {
+        layer: u8,
+        row: u8,
+        col: u8,
+        code: u16,
+    },
+    KeyProperty {
+        id: String,
+        keys: Vec<(u8, u8)>,
+        value: Value,
+    },
     /// Put keys back on the property's default (e.g. global actuation).
-    ResetKeyProperty { id: String, keys: Vec<(u8, u8)> },
+    ResetKeyProperty {
+        id: String,
+        keys: Vec<(u8, u8)>,
+    },
     Pairs(String, Vec<KeyPair>),
 }
 
@@ -114,48 +114,67 @@ impl fmt::Display for Step {
 pub struct Plan {
     pub steps: Vec<Step>,
     /// Differences that can't be restored (e.g. per-key values that can't be
-    /// reset to the global default).
+    /// reset to the global default, or values this device doesn't accept).
     pub skipped: Vec<String>,
+    /// Settings the device doesn't show right now. They may appear once the
+    /// steps apply (e.g. a button switched to a combo shows its key field).
+    pub pending: Vec<(String, Value)>,
 }
 
-/// Compares a backup with the device's current state.
+/// Compares a backup with the device's current state. Every step it returns
+/// holds a value the device accepts; the rest goes to [`Plan::skipped`].
 pub fn plan(backup: &Backup, snap: &Snapshot) -> Plan {
     let mut out = Plan::default();
     for (id, v) in &backup.settings {
         match snap.find(id) {
             Some(s) if s.value == *v || !writable(&s.kind) => {}
-            // Missing settings may appear once an earlier step applies (e.g.
-            // a button switched to a combo shows its key field), so try them.
-            _ => out.steps.push(Step::Setting(id.clone(), v.clone())),
+            Some(s) => match s.check(v) {
+                Ok(()) => out.steps.push(Step::Setting(id.clone(), v.clone())),
+                Err(e) => out.skipped.push(format!("{id}: {e:#}")),
+            },
+            None => out.pending.push((id.clone(), v.clone())),
         }
     }
     let Some(km) = &snap.keymap else { return out };
     let cols = km.cols as usize;
+    if cols == 0 {
+        return out;
+    }
     let pos = |idx: usize| ((idx / cols) as u8, (idx % cols) as u8);
     if let Some(layers) = &backup.keymap {
-        for (layer, codes) in layers.iter().enumerate() {
-            for (idx, code) in codes.iter().enumerate() {
-                let current = km.codes.get(layer).and_then(|l| l.get(idx));
-                if current.is_some_and(|c| c != code) {
-                    let (row, col) = pos(idx);
-                    out.steps.push(Step::Key { layer: layer as u8, row, col, code: *code });
+        if backup.cols != km.cols {
+            out.skipped.push(format!("keymap: the backup has {} columns, this device {}", backup.cols, km.cols));
+        } else {
+            for (layer, codes) in layers.iter().enumerate() {
+                for (idx, code) in codes.iter().enumerate() {
+                    let current = km.codes.get(layer).and_then(|l| l.get(idx));
+                    if current.is_some_and(|c| c != code) {
+                        let (row, col) = pos(idx);
+                        out.steps.push(Step::Key { layer: layer as u8, row, col, code: *code });
+                    }
                 }
             }
         }
     }
     for (id, values) in &backup.key_properties {
         let Some(prop) = km.properties.iter().find(|p| p.id == *id) else { continue };
+        if !writable(&prop.kind) || backup.cols != km.cols {
+            continue;
+        }
         // Group keys by target value so each value is one write.
         let mut groups: BTreeMap<String, (Value, Vec<(u8, u8)>)> = BTreeMap::new();
         let mut reset = Vec::new();
-        for (idx, want) in values.iter().enumerate() {
-            let current = prop.values.get(idx).cloned().flatten();
-            if *want == current {
+        // Only keys the device has a value slot for.
+        for (idx, want) in values.iter().enumerate().take(prop.values.len()) {
+            if *want == prop.values[idx] {
                 continue;
             }
             let (row, col) = pos(idx);
             match want {
-                Some(v) => groups.entry(format!("{v:?}")).or_insert_with(|| (v.clone(), Vec::new())).1.push((row, col)),
+                Some(v) => match prop.kind.check(&prop.label, v) {
+                    Ok(()) => groups.entry(format!("{v:?}")).or_insert_with(|| (v.clone(), Vec::new())).1.push((row, col)),
+                    Err(e) => out.skipped.push(format!("{id}: key row {row} col {col}: {e:#}")),
+                },
                 None if prop.resettable => reset.push((row, col)),
                 None => out.skipped.push(format!("{id}: key row {row} col {col} can't be reset to {}", prop.default_label)),
             }
@@ -168,7 +187,16 @@ pub fn plan(backup: &Backup, snap: &Snapshot) -> Plan {
         }
     }
     for (id, pairs) in &backup.pairs {
-        if km.pair_lists.iter().any(|l| l.id == *id && l.pairs != *pairs) {
+        let Some(list) = km.pair_lists.iter().find(|l| l.id == *id) else { continue };
+        if list.pairs == *pairs {
+            continue;
+        }
+        let on_board = |(r, c): (u8, u8)| r < km.rows && c < km.cols;
+        if pairs.len() > list.max {
+            out.skipped.push(format!("{id}: {} pairs, the device holds at most {}", pairs.len(), list.max));
+        } else if let Some(p) = pairs.iter().find(|p| !on_board(p.a) || !on_board(p.b) || !list.modes.iter().any(|(m, _)| *m == p.mode)) {
+            out.skipped.push(format!("{id}: the pair {p:?} doesn't fit this device"));
+        } else {
             out.steps.push(Step::Pairs(id.clone(), pairs.clone()));
         }
     }
@@ -202,22 +230,34 @@ pub async fn restore(dev: &mut dyn Device, backup: &Backup, dry_run: bool) -> Re
     let mut snap = dev.snapshot().await?;
 
     // Switch to the backed-up profile first; the rest belongs to it.
-    for (id, v) in backup.settings.iter().filter(|(id, _)| is_profile(id)) {
-        if snap.find(id).is_some_and(|s| s.value != *v) {
-            let step = Step::Setting(id.clone(), v.clone());
-            report.applied.push(step.to_string());
-            if !dry_run {
-                apply(dev, &step).await?;
-                snap = dev.snapshot().await?;
-            }
+    let profiles: Vec<&(String, Value)> = backup.settings.iter().filter(|(id, _)| is_profile(&snap, id)).collect();
+    let profile_ids: Vec<String> = profiles.iter().map(|(id, _)| id.clone()).collect();
+    for (id, v) in profiles {
+        let Some(s) = snap.find(id) else { continue };
+        if s.value == *v {
+            continue;
+        }
+        if let Err(e) = s.check(v) {
+            report.skipped.push(format!("{id}: {e:#}"));
+            continue;
+        }
+        let step = Step::Setting(id.clone(), v.clone());
+        report.applied.push(step.to_string());
+        if !dry_run {
+            apply(dev, &step).await?;
+            snap = dev.snapshot().await?;
         }
     }
 
+    let not_profile = |s: &Step| !matches!(s, Step::Setting(id, _) if profile_ids.contains(id));
     let plan = plan(backup, &snap);
-    report.skipped = plan.skipped;
-    let steps: Vec<Step> = plan.steps.into_iter().filter(|s| !matches!(s, Step::Setting(id, _) if is_profile(id))).collect();
+    report.skipped.extend(plan.skipped);
+    let steps: Vec<Step> = plan.steps.into_iter().filter(not_profile).collect();
     if dry_run {
         report.applied.extend(steps.iter().map(Step::to_string));
+        for (id, v) in &plan.pending {
+            report.applied.push(format!("set {id} = {v:?} (if the device offers it after the steps above)"));
+        }
         return Ok(report);
     }
     // Settings can depend on each other (e.g. sleep timer ordering), so retry
@@ -233,6 +273,29 @@ pub async fn restore(dev: &mut dyn Device, backup: &Backup, dry_run: bool) -> Re
         match apply(dev, &step).await {
             Ok(()) => report.applied.push(step.to_string()),
             Err(e) => report.errors.push(format!("{step}: {e:#}")),
+        }
+    }
+    // Settings that were missing may exist now; write them only if they do
+    // and accept the value.
+    if !plan.pending.is_empty() {
+        let snap = dev.snapshot().await?;
+        for (id, v) in plan.pending {
+            let Some(s) = snap.find(&id) else {
+                report.skipped.push(format!("{id}: not on this device"));
+                continue;
+            };
+            if s.value == v || !writable(&s.kind) {
+                continue;
+            }
+            if let Err(e) = s.check(&v) {
+                report.skipped.push(format!("{id}: {e:#}"));
+                continue;
+            }
+            let step = Step::Setting(id, v);
+            match apply(dev, &step).await {
+                Ok(()) => report.applied.push(step.to_string()),
+                Err(e) => report.errors.push(format!("{step}: {e:#}")),
+            }
         }
     }
     Ok(report)

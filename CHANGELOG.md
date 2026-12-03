@@ -10,6 +10,27 @@ release workflow turns Unreleased into the new version.
 
 ## [Unreleased]
 
+### Added
+
+- `cargo install periphery-app` installs Periphery from crates.io. The
+  protocol libraries are published too (`logitech-hidpp`, `qmk-via`,
+  `roccat-hid`, `rongyuan-hid`, `scyrox-hid`, `hid-transport`).
+- Devices whose support hasn't been tested on real hardware yet (Ajazz mice,
+  the original ROCCAT Kone Aimo, Scyrox mice other than the 8K receiver) are
+  marked **experimental**. The app asks before it writes the first change to
+  one, and `periphery-cli` prints a warning.
+
+### Fixed
+
+- Restoring a backup checks every value first and skips the ones this
+  device doesn't accept (out of range, unknown settings, keys outside the
+  keyboard), listing them instead of sending them. An edited or damaged
+  backup could crash the app before.
+- An internal error on the desktop now shows a message instead of leaving
+  the app waiting forever.
+- `periphery-cli setkey` and `setprop` refuse keys outside the keyboard and
+  values the setting doesn't accept.
+
 ## [0.5.0] - 2026-12-03
 
 ### Added

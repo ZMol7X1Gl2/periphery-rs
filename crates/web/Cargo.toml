@@ -8,7 +8,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-periphery = { path = "../app" }
+periphery-app.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 eframe = "0.29.1"

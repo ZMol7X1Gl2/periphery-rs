@@ -4,10 +4,7 @@
 use anyhow::{Result, bail};
 
 use crate::device::{Info, Mouse};
-use crate::protocol::{
-    self, CHUNK, FIRE_INTERVAL, FIRE_TIMES, KeyAction, Macro, Sensor, Shortcut, addr,
-    decode_report_rate, pair_valid,
-};
+use crate::protocol::{self, CHUNK, FIRE_INTERVAL, FIRE_TIMES, KeyAction, Macro, Sensor, Shortcut, addr, decode_report_rate, pair_valid};
 
 pub const STAGES: u8 = 8;
 pub const KEYS: u8 = 6;
@@ -134,11 +131,8 @@ pub fn lod_options(sensor: Sensor) -> &'static [(u8, &'static str)] {
 
 /// Flash regions that make up one profile, for backup/restore.
 fn profile_regions(sensor: Sensor) -> Vec<(u16, usize)> {
-    let mut r = vec![
-        (0, 256),
-        (addr::SHORTCUT, KEYS as usize * Shortcut::BLOCK as usize),
-        (addr::MACRO, KEYS as usize * Macro::BLOCK as usize),
-    ];
+    let mut r =
+        vec![(0, 256), (addr::SHORTCUT, KEYS as usize * Shortcut::BLOCK as usize), (addr::MACRO, KEYS as usize * Macro::BLOCK as usize)];
     if sensor == Sensor::Paw3955 {
         r.push((addr::SENSOR_3955_DPI, STAGES as usize * 6));
     }
@@ -162,17 +156,13 @@ impl Mouse {
 
     async fn read_shortcut(&self, key: u8) -> Result<Option<Shortcut>> {
         let start = addr::SHORTCUT + key as u16 * Shortcut::BLOCK;
-        let b = self.read_block(start, CHUNK, |b| {
-            ((b[0] as usize / 2) * 6 + 2).min(Shortcut::BLOCK as usize)
-        }).await?;
+        let b = self.read_block(start, CHUNK, |b| ((b[0] as usize / 2) * 6 + 2).min(Shortcut::BLOCK as usize)).await?;
         Ok(Shortcut::decode(&b))
     }
 
     async fn read_macro(&self, key: u8) -> Result<Option<Macro>> {
         let start = addr::MACRO + key as u16 * Macro::BLOCK;
-        let b = self.read_block(start, 32 + CHUNK, |b| {
-            33 + (b[31] as usize).min(Macro::MAX_EVENTS) * 5
-        }).await?;
+        let b = self.read_block(start, 32 + CHUNK, |b| 33 + (b[31] as usize).min(Macro::MAX_EVENTS) * 5).await?;
         Ok(Macro::decode(&b))
     }
 
@@ -205,12 +195,8 @@ impl Mouse {
             report_rate: decode_report_rate(at(addr::REPORT_RATE)),
             stage_count: at(addr::DPI_STAGE_COUNT).clamp(1, STAGES),
             current_stage: at(addr::CURRENT_DPI).min(STAGES - 1),
-            dpis: (0..STAGES as usize)
-                .map(|s| sensor.decode_dpi(&dpi_blocks[s * block..]))
-                .collect(),
-            colors: (0..STAGES as u16)
-                .map(|s| f[(addr::DPI_COLOR + s * 4) as usize..][..3].try_into().unwrap())
-                .collect(),
+            dpis: (0..STAGES as usize).map(|s| sensor.decode_dpi(&dpi_blocks[s * block..])).collect(),
+            colors: (0..STAGES as u16).map(|s| f[(addr::DPI_COLOR + s * 4) as usize..][..3].try_into().unwrap()).collect(),
             lod: at(addr::LOD),
             debounce: at(addr::DEBOUNCE),
             motion_sync: at(addr::MOTION_SYNC) == 1,
@@ -218,9 +204,7 @@ impl Mouse {
             ripple: at(addr::RIPPLE) == 1,
             competition: opt(addr::COMPETITION).map(|v| v == 1),
             scan_20k: opt(addr::SCAN_20K).map(|v| v == 1),
-            angle_tune: opt(addr::ANGLE_TUNE_STATE)
-                .and(opt(addr::ANGLE_TUNE))
-                .map(|v| v as i8),
+            angle_tune: opt(addr::ANGLE_TUNE_STATE).and(opt(addr::ANGLE_TUNE)).map(|v| v as i8),
             sleep_secs: at(addr::SLEEP_TIME) as u32 * 10,
             keys,
             shortcuts,
@@ -296,12 +280,8 @@ impl Mouse {
             }
             &Change::Lod(v) => self.write_setting(addr::LOD, v).await,
             &Change::Debounce(ms) => self.write_setting(addr::DEBOUNCE, ms.min(MAX_DEBOUNCE)).await,
-            &Change::ReleaseDebounce(ms) => {
-                self.write_setting(addr::DEBOUNCE_RELEASE, ms.min(MAX_DEBOUNCE)).await
-            }
-            &Change::WheelDebounce(ms) => {
-                self.write_setting(addr::WHEEL_DEBOUNCE, ms.min(MAX_DEBOUNCE)).await
-            }
+            &Change::ReleaseDebounce(ms) => self.write_setting(addr::DEBOUNCE_RELEASE, ms.min(MAX_DEBOUNCE)).await,
+            &Change::WheelDebounce(ms) => self.write_setting(addr::WHEEL_DEBOUNCE, ms.min(MAX_DEBOUNCE)).await,
             &Change::MotionSync(on) => self.write_setting(addr::MOTION_SYNC, on as u8).await,
             &Change::AngleSnap(on) => self.write_setting(addr::ANGLE_SNAP, on as u8).await,
             &Change::Ripple(on) => self.write_setting(addr::RIPPLE, on as u8).await,
@@ -337,9 +317,7 @@ impl Mouse {
                     KeyAction::Shortcut | KeyAction::Macro { .. } => {
                         bail!("use Change::Shortcut / Change::Macro to bind these")
                     }
-                    KeyAction::Fire { interval, times }
-                        if !FIRE_INTERVAL.contains(&interval) || !FIRE_TIMES.contains(&times) =>
-                    {
+                    KeyAction::Fire { interval, times } if !FIRE_INTERVAL.contains(&interval) || !FIRE_TIMES.contains(&times) => {
                         bail!("fire key: interval 10-255 ms, times 0-3")
                     }
                     _ => {}

@@ -5,8 +5,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../../README.md"
+homepage.workspace = true
+keywords = ["peripherals", "mouse", "keyboard"]
+categories.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-periphery-core = { path = "../periphery-core" }
-qmk-via = { path = "../qmk-via" }
+periphery-core.workspace = true
+qmk-via.workspace = true

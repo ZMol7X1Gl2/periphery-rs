@@ -38,7 +38,12 @@ pub enum Req {
     Backup(usize, String),
     /// Restore backup JSON loaded from `source`; `true` = dry run that only
     /// reports the plan.
-    Restore { device: usize, source: String, json: String, dry_run: bool },
+    Restore {
+        device: usize,
+        source: String,
+        json: String,
+        dry_run: bool,
+    },
 }
 
 pub enum Msg {
@@ -50,9 +55,16 @@ pub enum Msg {
     /// Backup JSON for the target given in [`Req::Backup`].
     BackupReady(String, String),
     /// A backup file the user picked (sent by the UI's file picker).
-    RestoreFile { source: String, json: String },
+    RestoreFile {
+        source: String,
+        json: String,
+    },
     /// Dry-run result awaiting confirmation.
-    RestorePlan { source: String, json: String, lines: Vec<String> },
+    RestorePlan {
+        source: String,
+        json: String,
+        lines: Vec<String>,
+    },
     /// Existing support request for an unknown device (by its id), sent by
     /// the UI's lookup.
     RequestLookup(String, Result<Option<crate::request::Existing>, String>),
@@ -115,10 +127,8 @@ impl Worker {
         self.devices = devices;
         self.devices.extend(demo_devices());
         let infos: Vec<DeviceInfo> = self.devices.iter().map(|d| d.info().clone()).collect();
-        let unknown = unknown_devices(api, &drivers)
-            .into_iter()
-            .filter(|u| crate::platform::LIST_ALL_UNKNOWN || u.is_configurable())
-            .collect();
+        let unknown =
+            unknown_devices(api, &drivers).into_iter().filter(|u| crate::platform::LIST_ALL_UNKNOWN || u.is_configurable()).collect();
         self.send(Msg::Devices(infos, errors, unknown));
     }
 
@@ -155,10 +165,10 @@ impl Worker {
                 self.snapshot(i).await;
             }
             Req::SetKeyProperty(i, id, keys, value) => {
-                if let Some(d) = self.devices.get_mut(i) {
-                    if let Err(e) = d.set_key_property(&id, &keys, value.as_ref()).await {
-                        self.send(Msg::Error(format!("{e:#}")));
-                    }
+                if let Some(d) = self.devices.get_mut(i)
+                    && let Err(e) = d.set_key_property(&id, &keys, value.as_ref()).await
+                {
+                    self.send(Msg::Error(format!("{e:#}")));
                 }
                 self.snapshot(i).await;
             }
@@ -192,19 +202,19 @@ impl Worker {
                 }
             }
             Req::SetPairs(i, id, pairs) => {
-                if let Some(d) = self.devices.get_mut(i) {
-                    if let Err(e) = d.set_key_pairs(&id, &pairs).await {
-                        self.send(Msg::Error(format!("{e:#}")));
-                    }
+                if let Some(d) = self.devices.get_mut(i)
+                    && let Err(e) = d.set_key_pairs(&id, &pairs).await
+                {
+                    self.send(Msg::Error(format!("{e:#}")));
                 }
                 self.snapshot(i).await;
             }
             Req::SetKey(i, layer, row, col, code) => {
-                if let Some(d) = self.devices.get_mut(i) {
-                    if let Err(e) = d.set_key(layer, row, col, code).await {
-                        self.send(Msg::Error(format!("{e:#}")));
-                        self.snapshot(i).await;
-                    }
+                if let Some(d) = self.devices.get_mut(i)
+                    && let Err(e) = d.set_key(layer, row, col, code).await
+                {
+                    self.send(Msg::Error(format!("{e:#}")));
+                    self.snapshot(i).await;
                 }
             }
         }
