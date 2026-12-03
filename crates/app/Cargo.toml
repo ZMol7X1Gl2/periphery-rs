@@ -10,6 +10,7 @@ repository.workspace = true
 anyhow.workspace = true
 eframe = "0.29.1"
 periphery-core = { path = "../periphery-core" }
+periphery-demo = { path = "../periphery-demo" }
 periphery-logitech = { path = "../periphery-logitech" }
 periphery-rongyuan = { path = "../periphery-rongyuan" }
 periphery-roccat = { path = "../periphery-roccat" }

@@ -2,6 +2,7 @@
 //! [`Req`] and gets [`Msg`] back; on the desktop it runs on its own thread, in
 //! the browser as a task next to the UI.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
@@ -10,6 +11,14 @@ use periphery_core::backup::{self, Backup};
 use periphery_core::hid::Api;
 use periphery_core::unknown::{UnknownDevice, unknown_devices};
 use periphery_core::{Device, DeviceInfo, KeyPair, Snapshot, Value, discover_all};
+
+/// Lists simulated devices after the real ones (`--demo`, `#demo`, or
+/// "Try the demo").
+pub static DEMO: AtomicBool = AtomicBool::new(false);
+
+fn demo_devices() -> Vec<Box<dyn Device>> {
+    if DEMO.load(Ordering::Relaxed) { periphery_demo::devices() } else { Vec::new() }
+}
 
 /// How often the selected device is asked about on-device changes.
 pub const POLL_CHANGES: Duration = Duration::from_millis(250);
@@ -86,7 +95,10 @@ impl Worker {
             None => Api::new().await.map(|a| self.api = Some(a)),
         };
         if let Err(e) = api {
-            self.send(Msg::Devices(Vec::new(), vec![format!("HID: {e:#}")], Vec::new()));
+            // The demo works without HID access (e.g. Firefox has no WebHID).
+            self.devices = demo_devices();
+            let infos = self.devices.iter().map(|d| d.info().clone()).collect();
+            self.send(Msg::Devices(infos, vec![format!("HID: {e:#}")], Vec::new()));
             return;
         }
         let api = self.api.as_mut().unwrap();
@@ -101,6 +113,7 @@ impl Worker {
         let (devices, mut errors) = discover_all(api, &drivers).await;
         errors.extend(request_error);
         self.devices = devices;
+        self.devices.extend(demo_devices());
         let infos: Vec<DeviceInfo> = self.devices.iter().map(|d| d.info().clone()).collect();
         let unknown = unknown_devices(api, &drivers)
             .into_iter()

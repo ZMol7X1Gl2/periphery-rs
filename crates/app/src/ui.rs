@@ -33,12 +33,15 @@ pub struct StartOptions {
     /// Add a made-up unsupported device and a failed one to every scan, to
     /// try Request support and Report a bug without such hardware.
     pub test_devices: bool,
+    /// List simulated devices (`--demo`).
+    pub demo: bool,
 }
 
 impl StartOptions {
     pub fn from_args(args: impl IntoIterator<Item = String>) -> Self {
         let args: Vec<String> = args.into_iter().collect();
-        let mut o = StartOptions { test_devices: args.iter().any(|a| a == "--test-devices"), ..Default::default() };
+        let has = |flag: &str| args.iter().any(|a| a == flag);
+        let mut o = StartOptions { test_devices: has("--test-devices"), demo: has("--demo"), ..Default::default() };
         for w in args.windows(2) {
             match w[0].as_str() {
                 "--device" => o.device = Some(w[1].to_lowercase()),
@@ -131,6 +134,7 @@ impl App {
     pub fn new(cc: &eframe::CreationContext, start: StartOptions) -> Self {
         theme::apply(&cc.egui_ctx);
         let (local, rx) = channel();
+        crate::worker::DEMO.store(start.demo, std::sync::atomic::Ordering::Relaxed);
         let tx = platform::spawn_worker(local.clone(), cc.egui_ctx.clone());
         let mut app = App {
             tx,
@@ -454,6 +458,14 @@ impl eframe::App for App {
                 self.send(Req::Request(true));
             }
             if ui.add(egui::Button::new(format!("{}  Rescan", icon::ARROWS_CLOCKWISE)).min_size(full)).clicked() {
+                self.send(Req::Discover);
+            }
+            let demo = &crate::worker::DEMO;
+            if self.devices.is_empty()
+                && !demo.load(std::sync::atomic::Ordering::Relaxed)
+                && ui.add(egui::Button::new(format!("{}  Try the demo", icon::PLAY)).min_size(full)).on_hover_text("Add a simulated mouse and keyboard, to look around without a device").clicked()
+            {
+                demo.store(true, std::sync::atomic::Ordering::Relaxed);
                 self.send(Req::Discover);
             }
             let mut report = None;

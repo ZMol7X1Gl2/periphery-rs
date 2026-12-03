@@ -14,6 +14,9 @@ release workflow turns Unreleased into the new version.
 
 - Downloads for **macOS** (universal: Apple silicon and Intel) and **Linux**
   (x64, with a udev rule to install) next to the Windows zip.
+- **Try the demo**: without a supported device, a simulated mouse and
+  keyboard let you look around every page (also `#demo` on the web app and
+  `--demo` on the desktop). Nothing is sent to hardware.
 
 ## [0.4.0] - 2026-10-22
 
