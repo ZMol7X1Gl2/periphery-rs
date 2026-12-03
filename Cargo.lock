@@ -2426,6 +2426,7 @@ dependencies = [
  "js-sys",
  "logitech-hidpp",
  "periphery-core",
+ "periphery-demo",
  "periphery-logitech",
  "periphery-roccat",
  "periphery-rongyuan",
@@ -2450,6 +2451,15 @@ dependencies = [
  "pollster",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "periphery-demo"
+version = "0.4.0"
+dependencies = [
+ "anyhow",
+ "periphery-core",
+ "qmk-via",
 ]
 
 [[package]]

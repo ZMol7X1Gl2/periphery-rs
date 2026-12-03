@@ -4,7 +4,11 @@
   <a href="https://zmol7x1gl2.github.io/periphery-rs/"><b>▶ Open in your browser</b></a> (no install, Chrome/Edge/Opera)
   &nbsp;·&nbsp;
   <a href="https://github.com/ZMol7X1Gl2/periphery-rs/releases/latest"><b>⬇ Download</b></a> (Windows, macOS, Linux)
+  &nbsp;·&nbsp;
+  <a href="https://zmol7x1gl2.github.io/periphery-rs/#demo"><b>Try the demo</b></a> (no device needed)
 </p>
+
+<p align="center"><img src="docs/assets/demo.gif" alt="Periphery: setting a mouse's polling rate, DPI and buttons, then a keyboard's keymap, per-key actuation and snap tap" width="100%"></p>
 
 # Periphery
 
@@ -58,6 +62,7 @@ Device not supported? Periphery lists it under "Not supported yet" with a
 | [`periphery-logitech`](crates/periphery-logitech) | adapter | Exposes `logitech-hidpp` through the core model. |
 | [`periphery-rongyuan`](crates/periphery-rongyuan) | adapter | Exposes `rongyuan` through the core model. |
 | [`periphery-roccat`](crates/periphery-roccat) | adapter | Exposes `roccat` through the core model. |
+| [`periphery-demo`](crates/periphery-demo) | adapter | Simulated mouse and keyboard for `--demo` / `#demo`. |
 | [`hid-transport`](crates/hid-transport) | library | Async HID with one API over hidapi (desktop) and WebHID (browser). |
 | [`periphery`](crates/app) | app | GUI (`periphery`) and CLI (`periphery-cli`); the GUI is shared with the web app. |
 | [`periphery-web`](crates/web) | app | The GUI in the browser, published to GitHub Pages. |
@@ -84,6 +89,10 @@ and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules.
 Open the GitHub Pages site in Chrome, Edge or Opera on a desktop (Firefox
 and Safari have no WebHID), click **Connect a device…** and pick your
 devices. Chrome remembers the choice for next time.
+
+No supported device at hand? **Try the demo** (or open the page with
+`#demo`, or run the desktop app with `--demo`) adds a simulated mouse and
+keyboard. Changes stay in memory; nothing is sent to hardware.
 
 - `master`: https://zmol7x1gl2.github.io/periphery-rs/
 - any other branch: https://zmol7x1gl2.github.io/periphery-rs/<branch>/
