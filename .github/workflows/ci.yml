@@ -47,8 +47,11 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      # Pinned so a new Rust release can't fail PRs with new lints; raise it
+      # on purpose (and fix what it finds) every few releases.
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.100.1
           components: rustfmt, clippy
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2

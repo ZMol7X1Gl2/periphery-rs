@@ -358,7 +358,7 @@ impl Device {
 
     /// Big-endian u16 words from reply bytes, ignoring a trailing odd byte.
     fn dpi_words(bytes: &[u8]) -> Vec<u16> {
-        bytes.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect()
+        bytes.as_chunks::<2>().0.iter().map(|&w| u16::from_be_bytes(w)).collect()
     }
 
     fn dpi_info_from(list: Vec<u16>) -> Option<DpiInfo> {
