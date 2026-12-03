@@ -80,15 +80,25 @@ empty. It pushes the release commit to `master` with a deploy key (the
 ### crates.io
 
 Every crate but `periphery-web` is published, all at the workspace version.
-After a release, publish the tagged commit (the order is worked out for you):
-
-```
-git checkout v0.5.0
-cargo publish --workspace --dry-run
-cargo publish --workspace
-```
-
 Published versions can't be deleted, only yanked.
+
+The Release workflow publishes them itself once this one-time setup is done:
+
+1. Publish the first time by hand, from a release tag:
+   ```
+   git checkout v0.6.0
+   cargo login                        # token from crates.io → Account Settings → API Tokens
+   cargo publish --workspace --dry-run
+   cargo publish --workspace
+   ```
+2. On crates.io, for **each** crate: Settings → Trusted Publishing → Add,
+   with owner `ZMol7X1Gl2`, repository `periphery-rs`, workflow
+   `release.yml`, environment empty.
+3. Turn the workflow's `crates` job on:
+   `gh variable set CRATES_IO_PUBLISH --body true`
+
+You can then delete the API token from step 1; releases authenticate with
+their GitHub identity instead.
 
 ## License
 
