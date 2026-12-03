@@ -27,7 +27,7 @@ cargo run --release --bin periphery-cli -- list
   format — show the setting read-only until it's confirmed.
 - **Keep brands out of the UI.** Device knowledge belongs in drivers. If the
   UI needs a new kind of control, extend `periphery-core` generically.
-- **Protocol crates stay independent.** `scyrox`, `qmk-via`,
+- **Protocol crates stay independent.** `scyrox-hid`, `qmk-via`,
   `logitech-hidpp` and new ones must not depend on `periphery-core`.
 - **Test with real bytes.** Encoders and decoders get unit tests built from
   data read off actual hardware.
@@ -40,6 +40,9 @@ cargo run --release --bin periphery-cli -- list
   `cargo clippy --workspace --all-targets -- -D warnings`; CI checks both.
 
 ## Pull requests
+
+`master` only takes changes through pull requests whose CI passes, and can't
+be force-pushed.
 
 Please include:
 
@@ -71,7 +74,21 @@ gh workflow run release.yml -f version=0.3.0-rc.1    # exact; suffix = pre-relea
 It turns Unreleased into the new version, bumps the version, commits,
 tags, builds the Windows, macOS and Linux downloads and publishes the GitHub release with that
 changelog section as its notes. It refuses to run while Unreleased is
-empty.
+empty. It pushes the release commit to `master` with a deploy key (the
+`RELEASE_DEPLOY_KEY` secret), the only key allowed past the branch rules.
+
+### crates.io
+
+Every crate but `periphery-web` is published, all at the workspace version.
+After a release, publish the tagged commit (the order is worked out for you):
+
+```
+git checkout v0.5.0
+cargo publish --workspace --dry-run
+cargo publish --workspace
+```
+
+Published versions can't be deleted, only yanked.
 
 ## License
 
