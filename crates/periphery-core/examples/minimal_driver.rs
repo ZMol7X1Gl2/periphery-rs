@@ -24,7 +24,7 @@ struct FakeMouse {
 
 impl FakeMouse {
     fn set_dpi(&mut self, dpi: u16) -> Result<()> {
-        if !(100..=16000).contains(&dpi) || dpi % 50 != 0 {
+        if !(100..=16000).contains(&dpi) || !dpi.is_multiple_of(50) {
             bail!("DPI must be 100-16000 in steps of 50");
         }
         self.dpi = dpi;

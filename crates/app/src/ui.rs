@@ -413,11 +413,12 @@ impl eframe::App for App {
         self.poll();
 
         let interacting = ctx.input(|i| i.pointer.any_down()) || ctx.memory(|m| m.focused().is_some());
-        if !self.pending.is_empty() && !interacting {
-            if let Some(i) = self.selected {
-                let changes = std::mem::take(&mut self.pending);
-                self.send(Req::Apply(i, changes));
-            }
+        if !self.pending.is_empty()
+            && !interacting
+            && let Some(i) = self.selected
+        {
+            let changes = std::mem::take(&mut self.pending);
+            self.send(Req::Apply(i, changes));
         }
         let interval =
             if self.snap.as_ref().is_some_and(|s| s.notice.is_some() && s.groups.len() < 2) { REFRESH_NOTICE } else { REFRESH_IDLE };

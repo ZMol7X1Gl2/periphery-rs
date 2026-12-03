@@ -233,7 +233,14 @@ impl Device for RongyuanDevice {
                 if !(0..model.profiles as i64).contains(&p) {
                     bail!("profile must be 1..={}", model.profiles);
                 }
-                self.edit_options(|o| Ok(o.set_profile(p as u8)), Options::profile).await
+                self.edit_options(
+                    |o| {
+                        let _: () = o.set_profile(p as u8);
+                        Ok(())
+                    },
+                    Options::profile,
+                )
+                .await
             }
             "rate" => {
                 let hz = value.int()? as u32;
@@ -247,15 +254,36 @@ impl Device for RongyuanDevice {
                 if !(0..model.sensor.lod_mm().len() as i64).contains(&v) {
                     bail!("invalid lift-off distance");
                 }
-                self.edit_options(|o| Ok(o.set_lod(v as u8)), Options::lod).await
+                self.edit_options(
+                    |o| {
+                        let _: () = o.set_lod(v as u8);
+                        Ok(())
+                    },
+                    Options::lod,
+                )
+                .await
             }
             "angle_snap" => {
                 let on = value.bool()?;
-                self.edit_options(|o| Ok(o.set_angle_snap(on)), Options::angle_snap).await
+                self.edit_options(
+                    |o| {
+                        let _: () = o.set_angle_snap(on);
+                        Ok(())
+                    },
+                    Options::angle_snap,
+                )
+                .await
             }
             "ripple" => {
                 let on = value.bool()?;
-                self.edit_options(|o| Ok(o.set_ripple(on)), Options::ripple).await
+                self.edit_options(
+                    |o| {
+                        let _: () = o.set_ripple(on);
+                        Ok(())
+                    },
+                    Options::ripple,
+                )
+                .await
             }
             "stages" | "dpi" | "color" => {
                 let profile = self.mouse.options().await?.profile();

@@ -165,6 +165,7 @@ impl Device {
 
     /// Next input report, or 0 bytes when none arrived within `timeout`.
     /// Reports are queued from the moment the device is opened.
+    #[allow(clippy::await_holding_refcell_ref)] // see the comment on the borrow
     pub async fn read_timeout(&self, buf: &mut [u8], timeout: Duration) -> Result<usize> {
         // Calls on one device never overlap, so the borrow is never contended.
         let mut rx = self.rx.borrow_mut();

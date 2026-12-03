@@ -165,10 +165,10 @@ impl Worker {
                 self.snapshot(i).await;
             }
             Req::SetKeyProperty(i, id, keys, value) => {
-                if let Some(d) = self.devices.get_mut(i) {
-                    if let Err(e) = d.set_key_property(&id, &keys, value.as_ref()).await {
-                        self.send(Msg::Error(format!("{e:#}")));
-                    }
+                if let Some(d) = self.devices.get_mut(i)
+                    && let Err(e) = d.set_key_property(&id, &keys, value.as_ref()).await
+                {
+                    self.send(Msg::Error(format!("{e:#}")));
                 }
                 self.snapshot(i).await;
             }
@@ -202,19 +202,19 @@ impl Worker {
                 }
             }
             Req::SetPairs(i, id, pairs) => {
-                if let Some(d) = self.devices.get_mut(i) {
-                    if let Err(e) = d.set_key_pairs(&id, &pairs).await {
-                        self.send(Msg::Error(format!("{e:#}")));
-                    }
+                if let Some(d) = self.devices.get_mut(i)
+                    && let Err(e) = d.set_key_pairs(&id, &pairs).await
+                {
+                    self.send(Msg::Error(format!("{e:#}")));
                 }
                 self.snapshot(i).await;
             }
             Req::SetKey(i, layer, row, col, code) => {
-                if let Some(d) = self.devices.get_mut(i) {
-                    if let Err(e) = d.set_key(layer, row, col, code).await {
-                        self.send(Msg::Error(format!("{e:#}")));
-                        self.snapshot(i).await;
-                    }
+                if let Some(d) = self.devices.get_mut(i)
+                    && let Err(e) = d.set_key(layer, row, col, code).await
+                {
+                    self.send(Msg::Error(format!("{e:#}")));
+                    self.snapshot(i).await;
                 }
             }
         }

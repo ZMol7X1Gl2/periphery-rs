@@ -197,10 +197,10 @@ impl ViaKeyboard {
         let lookup = |name: &str| read.iter().find(|(i, ..)| i.name == name).map(|(.., raw)| *raw);
         let mut groups: Vec<Group> = Vec::new();
         for (item, kind, value, _) in &read {
-            if let Some(expr) = &item.show_if {
-                if !menus::show_if(expr, &lookup) {
-                    continue;
-                }
+            if let Some(expr) = &item.show_if
+                && !menus::show_if(expr, &lookup)
+            {
+                continue;
             }
             let group = match item.section.as_str() {
                 "" | "Backlight" => "Lighting",
@@ -312,15 +312,15 @@ impl ViaKeyboard {
                 g.push(Setting::toggle("nkro", "N-key rollover", on));
             }
         }
-        if self.def.as_ref().is_some_and(|d| d.has_feature("DIP")) {
-            if let Some(func) = keychron::dip_get(&self.raw).await? {
-                g.push(Setting::new(
-                    "dip",
-                    "DIP switch controls",
-                    Kind::choice([(1, "Polling rate"), (2, "Profile")]),
-                    Value::Int(func as i64),
-                ));
-            }
+        if self.def.as_ref().is_some_and(|d| d.has_feature("DIP"))
+            && let Some(func) = keychron::dip_get(&self.raw).await?
+        {
+            g.push(Setting::new(
+                "dip",
+                "DIP switch controls",
+                Kind::choice([(1, "Polling rate"), (2, "Profile")]),
+                Value::Int(func as i64),
+            ));
         }
         Ok((!g.settings.is_empty()).then_some(g))
     }

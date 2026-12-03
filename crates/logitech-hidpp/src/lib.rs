@@ -342,10 +342,10 @@ impl Device {
             let w = words[i];
             if w >> 13 == 0b111 && i + 1 < words.len() {
                 let (step, last) = (w & 0x1FFF, words[i + 1]);
-                if let Some(&start) = out.last() {
-                    if step > 0 {
-                        out.extend((start + step..=last).step_by(step as usize));
-                    }
+                if let Some(&start) = out.last()
+                    && step > 0
+                {
+                    out.extend((start + step..=last).step_by(step as usize));
                 }
                 i += 2;
             } else {

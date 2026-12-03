@@ -236,6 +236,7 @@ impl Device for RoccatDevice {
         let b = self.buttons(profile).await?;
         let mut normal = Group::new("Buttons");
         let mut shift = Group::new("Easy-Shift layer");
+        #[allow(clippy::needless_range_loop)] // slot is also the wire index
         for slot in 0..SLOTS {
             let a = b.action(slot);
             let g = if slot < BUTTON_NAMES.len() { &mut normal } else { &mut shift };

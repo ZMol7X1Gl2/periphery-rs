@@ -150,7 +150,7 @@ impl Sensor {
     pub fn validate_dpi(self, dpi: u32) -> Result<(), String> {
         let (step, hi_min) = self.ranges();
         let step = if dpi >= hi_min { step * 2 } else { step };
-        if dpi < step || dpi > self.max_dpi() || dpi % step != 0 {
+        if dpi < step || dpi > self.max_dpi() || !dpi.is_multiple_of(step) {
             return Err(format!("{dpi} DPI is not valid for {self:?} (multiples of {step}, max {})", self.max_dpi()));
         }
         Ok(())

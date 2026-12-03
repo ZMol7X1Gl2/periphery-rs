@@ -208,10 +208,10 @@ impl Mouse {
         self.send(&protocol::packet(cmd::CLEAR_SETTING, 0, &[])).await?;
         let deadline = Instant::now() + Duration::from_secs(6);
         while Instant::now() < deadline {
-            if let Some(r) = self.recv(deadline).await? {
-                if r[0] == cmd::CLEAR_SETTING {
-                    return Ok(());
-                }
+            if let Some(r) = self.recv(deadline).await?
+                && r[0] == cmd::CLEAR_SETTING
+            {
+                return Ok(());
             }
         }
         bail!("no reset acknowledgement")

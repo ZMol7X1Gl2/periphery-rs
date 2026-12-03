@@ -343,40 +343,6 @@ fn button_editor(ui: &mut Ui, s: &mut Setting, picker: &mut ActionPicker, e: &mu
     });
 }
 
-#[cfg(test)]
-mod tests {
-    use super::Category;
-
-    #[test]
-    fn actions_from_every_driver_land_in_a_sensible_category() {
-        let cases = [
-            ("Left Click", Category::Mouse),
-            ("Backward", Category::Mouse),
-            ("Browser forward", Category::Mouse),
-            ("Double click", Category::Mouse),
-            ("Scroll Up", Category::Scroll),
-            ("Scroll left", Category::Scroll),
-            ("DPI +", Category::Dpi),
-            ("DPI shift (hold)", Category::Dpi),
-            ("Play / pause", Category::Media),
-            ("Media key", Category::Media),
-            ("Next track", Category::Media),
-            ("Combo key", Category::Keyboard),
-            ("Keyboard shortcut", Category::Keyboard),
-            ("Copy (Ctrl+C)", Category::Keyboard),
-            ("Fire button", Category::Macro),
-            ("Macro", Category::Macro),
-            ("Profile cycle", Category::Other),
-            ("Polling Rate Switch", Category::Other),
-            ("Disabled", Category::Other),
-            ("Easy-Shift", Category::Other),
-        ];
-        for (label, want) in cases {
-            assert_eq!(Category::of(label), want, "{label}");
-        }
-    }
-}
-
 fn performance(ui: &mut Ui, groups: &mut [Group], e: &mut Edits) {
     if let Some(s) = with_role(groups, Role::PollingRate) {
         card(ui, "Polling rate", |ui| polling_rate(ui, s, e));
@@ -409,24 +375,24 @@ fn polling_rate(ui: &mut Ui, s: &mut Setting, e: &mut Edits) {
 
 /// Stage count, then one row per stage: active marker, DPI and colour.
 fn dpi(ui: &mut Ui, groups: &mut [Group], e: &mut Edits) {
-    if let Some(s) = with_role(groups, Role::StageCount) {
-        if let (Kind::Range { min, max, .. }, Value::Int(n)) = (&s.kind, &mut s.value) {
-            ui.horizontal(|ui| {
-                ui.label(s.label.trim());
-                let before = *n;
-                if ui.add_enabled(*n > *min, egui::Button::new(icon::MINUS)).clicked() {
-                    *n -= 1;
-                }
-                ui.label(RichText::new(n.to_string()).size(size::SECTION).semibold());
-                if ui.add_enabled(*n < *max, egui::Button::new(icon::PLUS)).clicked() {
-                    *n += 1;
-                }
-                if *n != before {
-                    e.changes.push((s.id.clone(), Value::Int(*n)));
-                }
-            });
-            ui.add_space(6.0);
-        }
+    if let Some(s) = with_role(groups, Role::StageCount)
+        && let (Kind::Range { min, max, .. }, Value::Int(n)) = (&s.kind, &mut s.value)
+    {
+        ui.horizontal(|ui| {
+            ui.label(s.label.trim());
+            let before = *n;
+            if ui.add_enabled(*n > *min, egui::Button::new(icon::MINUS)).clicked() {
+                *n -= 1;
+            }
+            ui.label(RichText::new(n.to_string()).size(size::SECTION).semibold());
+            if ui.add_enabled(*n < *max, egui::Button::new(icon::PLUS)).clicked() {
+                *n += 1;
+            }
+            if *n != before {
+                e.changes.push((s.id.clone(), Value::Int(*n)));
+            }
+        });
+        ui.add_space(6.0);
     }
 
     // (id, current, stages it can select, help)
@@ -516,5 +482,39 @@ fn specific(ui: &mut Ui, groups: &mut [Group], brand: &str, e: &mut Edits) {
                 }
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Category;
+
+    #[test]
+    fn actions_from_every_driver_land_in_a_sensible_category() {
+        let cases = [
+            ("Left Click", Category::Mouse),
+            ("Backward", Category::Mouse),
+            ("Browser forward", Category::Mouse),
+            ("Double click", Category::Mouse),
+            ("Scroll Up", Category::Scroll),
+            ("Scroll left", Category::Scroll),
+            ("DPI +", Category::Dpi),
+            ("DPI shift (hold)", Category::Dpi),
+            ("Play / pause", Category::Media),
+            ("Media key", Category::Media),
+            ("Next track", Category::Media),
+            ("Combo key", Category::Keyboard),
+            ("Keyboard shortcut", Category::Keyboard),
+            ("Copy (Ctrl+C)", Category::Keyboard),
+            ("Fire button", Category::Macro),
+            ("Macro", Category::Macro),
+            ("Profile cycle", Category::Other),
+            ("Polling Rate Switch", Category::Other),
+            ("Disabled", Category::Other),
+            ("Easy-Shift", Category::Other),
+        ];
+        for (label, want) in cases {
+            assert_eq!(Category::of(label), want, "{label}");
+        }
     }
 }

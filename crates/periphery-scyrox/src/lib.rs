@@ -237,19 +237,6 @@ fn parse_events(text: &str) -> Result<Vec<MacroEvent>> {
     Ok(out)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn macro_text_roundtrip() {
-        let events = parse_events("+ShiftLeft H -ShiftLeft i@50 mouse-left media:play/pause").unwrap();
-        assert_eq!(events.len(), 10);
-        let text = events_to_text(&events);
-        assert_eq!(parse_events(&text).unwrap(), events);
-    }
-}
-
 /// Rounds to the nearest DPI the sensor can represent.
 fn snap_dpi(sensor: Sensor, dpi: u32) -> u32 {
     let step = match sensor {
@@ -538,5 +525,18 @@ impl Device for ScyroxDevice {
 
     async fn poll_changes(&mut self) -> Result<bool> {
         Ok(self.mouse.poll_status().await?.is_some())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn macro_text_roundtrip() {
+        let events = parse_events("+ShiftLeft H -ShiftLeft i@50 mouse-left media:play/pause").unwrap();
+        assert_eq!(events.len(), 10);
+        let text = events_to_text(&events);
+        assert_eq!(parse_events(&text).unwrap(), events);
     }
 }

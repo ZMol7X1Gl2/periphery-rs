@@ -246,19 +246,19 @@ impl Parser<'_> {
 
     fn cmp(&mut self) -> Option<i64> {
         let a = self.unary()?;
-        if let Some(Tok::Op(op)) = self.t.get(self.i).cloned() {
-            if ["==", "!=", "<", "<=", ">", ">="].contains(&op) {
-                self.i += 1;
-                let b = self.unary()?;
-                return Some(match op {
-                    "==" => a == b,
-                    "!=" => a != b,
-                    "<" => a < b,
-                    "<=" => a <= b,
-                    ">" => a > b,
-                    _ => a >= b,
-                } as i64);
-            }
+        if let Some(Tok::Op(op)) = self.t.get(self.i).cloned()
+            && ["==", "!=", "<", "<=", ">", ">="].contains(&op)
+        {
+            self.i += 1;
+            let b = self.unary()?;
+            return Some(match op {
+                "==" => a == b,
+                "!=" => a != b,
+                "<" => a < b,
+                "<=" => a <= b,
+                ">" => a > b,
+                _ => a >= b,
+            } as i64);
         }
         Some(a)
     }
