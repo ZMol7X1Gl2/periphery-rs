@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/ZMol7X1Gl2/periphery-rs"
@@ -20,17 +20,17 @@ serde_json = "1.0.128"
 
 # Workspace crates. The release workflow keeps their versions in step with
 # workspace.package.version.
-hid-transport = { path = "crates/hid-transport", version = "0.5.0" }
-periphery-core = { path = "crates/periphery-core", version = "0.5.0" }
-periphery-demo = { path = "crates/periphery-demo", version = "0.5.0" }
-logitech-hidpp = { path = "crates/logitech-hidpp", version = "0.5.0" }
-qmk-via = { path = "crates/qmk-via", version = "0.5.0" }
-roccat-hid = { path = "crates/roccat-hid", version = "0.5.0" }
-rongyuan-hid = { path = "crates/rongyuan-hid", version = "0.5.0" }
-scyrox-hid = { path = "crates/scyrox-hid", version = "0.5.0" }
-periphery-logitech = { path = "crates/periphery-logitech", version = "0.5.0" }
-periphery-roccat = { path = "crates/periphery-roccat", version = "0.5.0" }
-periphery-rongyuan = { path = "crates/periphery-rongyuan", version = "0.5.0" }
-periphery-scyrox = { path = "crates/periphery-scyrox", version = "0.5.0" }
-periphery-via = { path = "crates/periphery-via", version = "0.5.0" }
-periphery-app = { path = "crates/app", version = "0.5.0" }
+hid-transport = { path = "crates/hid-transport", version = "0.6.0" }
+periphery-core = { path = "crates/periphery-core", version = "0.6.0" }
+periphery-demo = { path = "crates/periphery-demo", version = "0.6.0" }
+logitech-hidpp = { path = "crates/logitech-hidpp", version = "0.6.0" }
+qmk-via = { path = "crates/qmk-via", version = "0.6.0" }
+roccat-hid = { path = "crates/roccat-hid", version = "0.6.0" }
+rongyuan-hid = { path = "crates/rongyuan-hid", version = "0.6.0" }
+scyrox-hid = { path = "crates/scyrox-hid", version = "0.6.0" }
+periphery-logitech = { path = "crates/periphery-logitech", version = "0.6.0" }
+periphery-roccat = { path = "crates/periphery-roccat", version = "0.6.0" }
+periphery-rongyuan = { path = "crates/periphery-rongyuan", version = "0.6.0" }
+periphery-scyrox = { path = "crates/periphery-scyrox", version = "0.6.0" }
+periphery-via = { path = "crates/periphery-via", version = "0.6.0" }
+periphery-app = { path = "crates/app", version = "0.6.0" }

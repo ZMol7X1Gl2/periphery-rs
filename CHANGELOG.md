@@ -10,6 +10,8 @@ release workflow turns Unreleased into the new version.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-03
+
 ### Added
 
 - `cargo install periphery-app` installs Periphery from crates.io. The
@@ -206,7 +208,8 @@ release workflow turns Unreleased into the new version.
   Logitech HID++ 2.0 mice.
 - Backup and restore of every device to a JSON file.
 
-[Unreleased]: https://github.com/ZMol7X1Gl2/periphery-rs/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/ZMol7X1Gl2/periphery-rs/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/ZMol7X1Gl2/periphery-rs/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ZMol7X1Gl2/periphery-rs/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ZMol7X1Gl2/periphery-rs/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ZMol7X1Gl2/periphery-rs/compare/v0.3.0-rc.2...v0.3.0
