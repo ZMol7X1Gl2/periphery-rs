@@ -946,6 +946,9 @@ impl App {
         let unit = (ui.available_width() / width).clamp(28.0, 64.0);
         let (rect, _) = ui.allocate_exact_size(egui::vec2(width * unit, height * unit), egui::Sense::hover());
         let mut clicked = None;
+        // Keycaps are small: tight padding, and the label shrinks to fit
+        // instead of wrapping mid-word ("Hom|e").
+        let padding = std::mem::replace(&mut ui.spacing_mut().button_padding, egui::vec2(4.0, 2.0));
         for k in &km.layout {
             let pos = (k.row, k.col);
             let idx = k.row as usize * cols + k.col as usize;
@@ -974,7 +977,11 @@ impl App {
                 rect.min + egui::vec2(k.x * unit + 2.0, k.y * unit + 2.0),
                 egui::vec2(k.w * unit - 4.0, k.h * unit - 4.0),
             );
-            let text_size = if label.chars().count() > 5 { size::TINY } else { size::MONO };
+            let room = r.width() - 2.0 * ui.spacing().button_padding.x - 2.0;
+            let fits = |sz: f32| {
+                ui.fonts(|f| label.lines().all(|l| f.layout_no_wrap(l.to_string(), egui::FontId::proportional(sz), Color32::WHITE).size().x <= room))
+            };
+            let text_size = [size::MONO, size::SMALL, size::TINY].into_iter().find(|sz| fits(*sz)).unwrap_or(size::TINY);
             let text = RichText::new(&label).size(text_size);
             let mut button = egui::Button::new(text).wrap();
             if let Some(c) = fill {
@@ -991,6 +998,7 @@ impl App {
                 clicked = Some(pos);
             }
         }
+        ui.spacing_mut().button_padding = padding;
         if let Some(pos) = clicked {
             match self.km_mode {
                 KmMode::Keymap => self.selected_key = Some(pos),
