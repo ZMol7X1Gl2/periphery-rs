@@ -39,13 +39,8 @@ fn is_profile(id: &str) -> bool {
 impl Backup {
     pub async fn capture(dev: &mut dyn Device) -> Result<Backup> {
         let snap = dev.snapshot().await?;
-        let settings: Vec<(String, Value)> = snap
-            .groups
-            .iter()
-            .flat_map(|g| &g.settings)
-            .filter(|s| writable(&s.kind))
-            .map(|s| (s.id.clone(), s.value.clone()))
-            .collect();
+        let settings: Vec<(String, Value)> =
+            snap.groups.iter().flat_map(|g| &g.settings).filter(|s| writable(&s.kind)).map(|s| (s.id.clone(), s.value.clone())).collect();
         if settings.is_empty() && snap.keymap.is_none() {
             bail!("{}", snap.notice.unwrap_or_else(|| "this device has nothing to back up".into()));
         }
@@ -61,17 +56,9 @@ impl Backup {
             keymap: km.map(|k| k.codes.clone()),
             cols: km.map_or(0, |k| k.cols),
             key_properties: km
-                .map(|k| {
-                    k.properties
-                        .iter()
-                        .filter(|p| writable(&p.kind))
-                        .map(|p| (p.id.clone(), p.values.clone()))
-                        .collect()
-                })
+                .map(|k| k.properties.iter().filter(|p| writable(&p.kind)).map(|p| (p.id.clone(), p.values.clone())).collect())
                 .unwrap_or_default(),
-            pairs: km
-                .map(|k| k.pair_lists.iter().map(|l| (l.id.clone(), l.pairs.clone())).collect())
-                .unwrap_or_default(),
+            pairs: km.map(|k| k.pair_lists.iter().map(|l| (l.id.clone(), l.pairs.clone())).collect()).unwrap_or_default(),
         })
     }
 
@@ -91,10 +78,22 @@ impl Backup {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     Setting(String, Value),
-    Key { layer: u8, row: u8, col: u8, code: u16 },
-    KeyProperty { id: String, keys: Vec<(u8, u8)>, value: Value },
+    Key {
+        layer: u8,
+        row: u8,
+        col: u8,
+        code: u16,
+    },
+    KeyProperty {
+        id: String,
+        keys: Vec<(u8, u8)>,
+        value: Value,
+    },
     /// Put keys back on the property's default (e.g. global actuation).
-    ResetKeyProperty { id: String, keys: Vec<(u8, u8)> },
+    ResetKeyProperty {
+        id: String,
+        keys: Vec<(u8, u8)>,
+    },
     Pairs(String, Vec<KeyPair>),
 }
 

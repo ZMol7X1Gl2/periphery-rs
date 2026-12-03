@@ -24,8 +24,8 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
-use profile::{LED_LEN, Led};
 use hid_transport::{Api, Device as HidDevice, Filter, Instant};
+use profile::{LED_LEN, Led};
 
 pub const VENDOR_ID: u16 = 0x046D;
 pub const USAGE_PAGE: u16 = 0xFF00;
@@ -298,14 +298,7 @@ impl Device {
         for i in 0..count {
             let p = self.call(feature::FW_VERSION, 1, &[i]).await?;
             if p[0] == 0 {
-                return Ok(Some(format!(
-                    "{}{:02x}.{:02x} build {:02x}{:02x}",
-                    String::from_utf8_lossy(&p[1..4]),
-                    p[4],
-                    p[5],
-                    p[6],
-                    p[7]
-                )));
+                return Ok(Some(format!("{}{:02x}.{:02x} build {:02x}{:02x}", String::from_utf8_lossy(&p[1..4]), p[4], p[5], p[6], p[7])));
             }
         }
         Ok(None)
@@ -372,11 +365,7 @@ impl Device {
         let (&min, &max) = (list.first()?, list.last()?);
         let step = list.get(1).map_or(1, |s| s - min);
         let even = list.windows(2).all(|w| w[1] - w[0] == step);
-        Some(if even && step > 0 {
-            DpiInfo { min, max, step, values: Vec::new() }
-        } else {
-            DpiInfo { min, max, step: 0, values: list }
-        })
+        Some(if even && step > 0 { DpiInfo { min, max, step, values: Vec::new() } } else { DpiInfo { min, max, step: 0, values: list } })
     }
 
     pub async fn dpi_info(&mut self) -> Result<Option<DpiInfo>> {

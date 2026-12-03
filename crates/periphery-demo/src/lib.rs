@@ -6,11 +6,11 @@
 use std::collections::HashMap;
 
 use anyhow::{Context, Result, bail};
-use periphery_core::{
-    ButtonPos, Device, DeviceInfo, DeviceKind, Group, KeyPair, KeyPairList, KeyProperty, Keymap, KeycodeGroup,
-    LayoutKey, Role, Setting, Snapshot, Value, async_trait,
-};
 use periphery_core::Kind;
+use periphery_core::{
+    ButtonPos, Device, DeviceInfo, DeviceKind, Group, KeyPair, KeyPairList, KeyProperty, KeycodeGroup, Keymap, LayoutKey, Role, Setting,
+    Snapshot, Value, async_trait,
+};
 use qmk_via::keycodes;
 
 /// A fresh set of demo devices.
@@ -58,8 +58,7 @@ pub struct DemoMouse {
 
 const STAGES: usize = 6;
 const DEFAULT_DPI: [i64; STAGES] = [400, 800, 1600, 3200, 6400, 12800];
-const DEFAULT_COLORS: [[u8; 3]; STAGES] =
-    [[255, 64, 64], [64, 160, 255], [64, 220, 120], [255, 200, 40], [200, 80, 255], [255, 255, 255]];
+const DEFAULT_COLORS: [[u8; 3]; STAGES] = [[255, 64, 64], [64, 160, 255], [64, 220, 120], [255, 200, 40], [200, 80, 255], [255, 255, 255]];
 
 /// Button actions, worded like the real drivers' so the picker sorts them.
 const ACTIONS: &[&str] = &[
@@ -131,7 +130,12 @@ impl DemoMouse {
         let mut g = Group::new("Profile");
         g.push_as(
             Role::Profile,
-            Setting::new("profile", "Onboard profile", Kind::choice((0..4).map(|i| (i, format!("Profile {}", i + 1)))), Value::Int(v.int("profile", 0))),
+            Setting::new(
+                "profile",
+                "Onboard profile",
+                Kind::choice((0..4).map(|i| (i, format!("Profile {}", i + 1)))),
+                Value::Int(v.int("profile", 0)),
+            ),
         );
         out.groups.push(g);
 
@@ -171,7 +175,12 @@ impl DemoMouse {
             );
             dpi.push_as(
                 Role::StageColor(i as u8),
-                Setting::new(format!("color.{i}"), format!("Stage {} colour", i + 1), Kind::Color, Value::Color(v.color(&format!("color.{i}"), DEFAULT_COLORS[i]))),
+                Setting::new(
+                    format!("color.{i}"),
+                    format!("Stage {} colour", i + 1),
+                    Kind::Color,
+                    Value::Color(v.color(&format!("color.{i}"), DEFAULT_COLORS[i])),
+                ),
             );
         }
         out.groups.push(dpi);
@@ -180,7 +189,10 @@ impl DemoMouse {
         let options: Vec<(i64, String)> = ACTIONS.iter().enumerate().map(|(i, a)| (i as i64, a.to_string())).collect();
         for (k, (pos, label, default)) in BUTTONS.iter().enumerate() {
             let id = format!("button.{k}");
-            buttons.push_as(Role::Button(*pos), Setting::new(&id, *label, Kind::Choice(options.clone()), Value::Int(v.int(&id, action(default)))));
+            buttons.push_as(
+                Role::Button(*pos),
+                Setting::new(&id, *label, Kind::Choice(options.clone()), Value::Int(v.int(&id, action(default)))),
+            );
             if v.int(&id, action(default)) == action("Fire button") {
                 let id = format!("fire.{k}");
                 buttons.push_as(
@@ -212,20 +224,37 @@ impl DemoMouse {
         let mut light = Group::new("Lighting");
         light.push_as(
             Role::Lighting,
-            Setting::new("effect", "Effect", Kind::choice([(0, "Off"), (1, "Static"), (2, "Breathing"), (3, "Spectrum")]), Value::Int(v.int("effect", 2))),
+            Setting::new(
+                "effect",
+                "Effect",
+                Kind::choice([(0, "Off"), (1, "Static"), (2, "Breathing"), (3, "Spectrum")]),
+                Value::Int(v.int("effect", 2)),
+            ),
         );
-        light.push_as(Role::Lighting, Setting::new("brightness", "Brightness", Kind::range_unit(0, 100, 5, 1.0, "%"), Value::Int(v.int("brightness", 60))));
-        light.push_as(Role::Lighting, Setting::new("light_color", "Colour", Kind::Color, Value::Color(v.color("light_color", [120, 90, 255]))));
+        light.push_as(
+            Role::Lighting,
+            Setting::new("brightness", "Brightness", Kind::range_unit(0, 100, 5, 1.0, "%"), Value::Int(v.int("brightness", 60))),
+        );
+        light.push_as(
+            Role::Lighting,
+            Setting::new("light_color", "Colour", Kind::Color, Value::Color(v.color("light_color", [120, 90, 255]))),
+        );
         out.groups.push(light);
 
         let mut power = Group::new("Power & wireless");
         power.push_as(
             Role::Sleep,
-            Setting::new("sleep", "Sleep after", Kind::choice([(30, "30 s"), (60, "1 min"), (300, "5 min"), (600, "10 min")]), Value::Int(v.int("sleep", 60))),
+            Setting::new(
+                "sleep",
+                "Sleep after",
+                Kind::choice([(30, "30 s"), (60, "1 min"), (300, "5 min"), (600, "10 min")]),
+                Value::Int(v.int("sleep", 60)),
+            ),
         );
         power.push_as(
             Role::Wireless,
-            Setting::toggle("long_range", "Long-range mode", v.bool("long_range", false)).help("Stronger signal at distance; shortens battery life"),
+            Setting::toggle("long_range", "Long-range mode", v.bool("long_range", false))
+                .help("Stronger signal at distance; shortens battery life"),
         );
         power.push_as(Role::FactoryReset, Setting::action("reset", "Factory reset", Some("Reset every setting to factory defaults?")));
         out.groups.push(power);
@@ -345,11 +374,7 @@ impl DemoKeyboard {
                 color[r * COLS as usize + c] = None;
             }
         }
-        let props = HashMap::from([
-            ("actuation".to_string(), actuation),
-            ("mode".to_string(), mode),
-            ("color".to_string(), color),
-        ]);
+        let props = HashMap::from([("actuation".to_string(), actuation), ("mode".to_string(), mode), ("color".to_string(), color)]);
         DemoKeyboard {
             info: DeviceInfo {
                 brand: "Demo".into(),
@@ -378,7 +403,8 @@ impl DemoKeyboard {
                 x += w;
             }
         }
-        let labels = self.codes.iter().map(|l| l.iter().map(|c| if *c == 0 { String::new() } else { keycodes::label(*c, &[]) }).collect()).collect();
+        let labels =
+            self.codes.iter().map(|l| l.iter().map(|c| if *c == 0 { String::new() } else { keycodes::label(*c, &[]) }).collect()).collect();
         let mm = |min: i64| Kind::range_unit(min, 40, 1, 0.1, " mm");
         let prop = |id: &str, label: &str, help: &str, kind: Kind, default_label: &str, resettable: bool| KeyProperty {
             id: id.into(),
@@ -406,7 +432,14 @@ impl DemoKeyboard {
                     "global",
                     true,
                 ),
-                prop("mode", "Rapid trigger", "Fixed actuation or rapid trigger, per key.", Kind::choice([(0, "Fixed"), (1, "Rapid")]), "global", true),
+                prop(
+                    "mode",
+                    "Rapid trigger",
+                    "Fixed actuation or rapid trigger, per key.",
+                    Kind::choice([(0, "Fixed"), (1, "Rapid")]),
+                    "global",
+                    true,
+                ),
                 prop("color", "Key colour", "Per-key colours show when the lighting effect is “Per key”.", Kind::Color, "", false),
             ],
             pair_lists: vec![KeyPairList {
@@ -414,7 +447,12 @@ impl DemoKeyboard {
                 label: "Snap tap (SOCD)".into(),
                 help: Some("When both keys of a pair are held, decides which one counts — e.g. A/D for counter-strafing.".into()),
                 max: 20,
-                modes: vec![(1, "Last pressed wins".into()), (2, "First key wins".into()), (3, "Second key wins".into()), (4, "Neutral".into())],
+                modes: vec![
+                    (1, "Last pressed wins".into()),
+                    (2, "First key wins".into()),
+                    (3, "Second key wins".into()),
+                    (4, "Neutral".into()),
+                ],
                 pairs: self.pairs.clone(),
             }],
         }
@@ -429,11 +467,21 @@ impl DemoKeyboard {
 
         let mut he = Group::new("Magnetic switches");
         he.push(
-            Setting::new("he.actuation", "Global actuation point", Kind::range_unit(1, 40, 1, 0.1, " mm"), Value::Int(v.int("he.actuation", 20)))
-                .help("Keys without their own value on the Keymap tab use this."),
+            Setting::new(
+                "he.actuation",
+                "Global actuation point",
+                Kind::range_unit(1, 40, 1, 0.1, " mm"),
+                Value::Int(v.int("he.actuation", 20)),
+            )
+            .help("Keys without their own value on the Keymap tab use this."),
         );
         he.push(Setting::toggle("he.rapid", "Rapid trigger", v.bool("he.rapid", false)).help("Resets a key as soon as it starts rising."));
-        he.push(Setting::new("he.rt_press", "Rapid-trigger sensitivity", Kind::range_unit(1, 20, 1, 0.1, " mm"), Value::Int(v.int("he.rt_press", 3))));
+        he.push(Setting::new(
+            "he.rt_press",
+            "Rapid-trigger sensitivity",
+            Kind::range_unit(1, 20, 1, 0.1, " mm"),
+            Value::Int(v.int("he.rt_press", 3)),
+        ));
         out.groups.push(he);
 
         let mut light = Group::new("Lighting");
@@ -443,7 +491,12 @@ impl DemoKeyboard {
             Kind::choice([(0, "Off"), (1, "Solid colour"), (2, "Breathing"), (3, "Rainbow wave"), (4, "Reactive"), (5, "Per key")]),
             Value::Int(v.int("rgb.effect", 5)),
         ));
-        light.push(Setting::new("rgb.brightness", "Brightness", Kind::range_unit(0, 100, 5, 1.0, "%"), Value::Int(v.int("rgb.brightness", 80))));
+        light.push(Setting::new(
+            "rgb.brightness",
+            "Brightness",
+            Kind::range_unit(0, 100, 5, 1.0, "%"),
+            Value::Int(v.int("rgb.brightness", 80)),
+        ));
         light.push(Setting::new("rgb.speed", "Speed", Kind::range(0, 4), Value::Int(v.int("rgb.speed", 2))));
         light.push(Setting::new("rgb.color", "Colour", Kind::Color, Value::Color(v.color("rgb.color", [90, 70, 220]))));
         out.groups.push(light);
@@ -456,7 +509,12 @@ impl DemoKeyboard {
             Value::Int(v.int("rate", 8000)),
         ));
         misc.push(Setting::toggle("nkro", "N-key rollover", v.bool("nkro", true)));
-        misc.push(Setting::new("sleep", "Sleep after", Kind::choice([(0, "Never"), (300, "5 min"), (900, "15 min")]), Value::Int(v.int("sleep", 300))));
+        misc.push(Setting::new(
+            "sleep",
+            "Sleep after",
+            Kind::choice([(0, "Never"), (300, "5 min"), (900, "15 min")]),
+            Value::Int(v.int("sleep", 300)),
+        ));
         out.groups.push(misc);
 
         out.keymap = Some(self.keymap());

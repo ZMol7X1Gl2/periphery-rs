@@ -7,8 +7,7 @@ use periphery_core::hid::{Api, Filter};
 use periphery_core::{ButtonPos, Device, DeviceInfo, DeviceKind, Driver, Group, Kind, Role, Setting, Snapshot, Value, async_trait};
 use roccat::keys::{parse_shortcut, shortcut_label};
 use roccat::kone_aimo::{
-    ACTIONS, BUTTON_NAMES, DPI_STAGES, EFFECTS, PROFILES, REPORT_RATES, SLOTS, SPEEDS, VENDOR_ID, Zone, action,
-    action_name,
+    ACTIONS, BUTTON_NAMES, DPI_STAGES, EFFECTS, PROFILES, REPORT_RATES, SLOTS, SPEEDS, VENDOR_ID, Zone, action, action_name,
 };
 use roccat::{Buttons, KoneAimo};
 
@@ -29,10 +28,8 @@ impl Driver for RoccatDriver {
         let candidates = KoneAimo::candidates(api);
         if candidates.is_empty() {
             let listed: Vec<_> = KoneAimo::listings(api).collect();
-            let seen: Vec<String> = listed
-                .iter()
-                .map(|d| format!("if={} page={:04x} usage={:04x}", d.interface_number, d.usage_page, d.usage))
-                .collect();
+            let seen: Vec<String> =
+                listed.iter().map(|d| format!("if={} page={:04x} usage={:04x}", d.interface_number, d.usage_page, d.usage)).collect();
             // Interface numbers are only unknown in the browser.
             if listed.iter().any(|d| d.interface_number < 0) {
                 out.push(Err(anyhow::anyhow!(
@@ -151,12 +148,15 @@ impl Device for RoccatDevice {
         }
 
         let mut g = Group::new("Profile");
-        g.push_as(Role::Profile, Setting::new(
-            "profile",
-            "Onboard profile",
-            Kind::choice((0..PROFILES as i64).map(|i| (i, format!("Profile {}", i + 1)))),
-            Value::Int(profile as i64),
-        ));
+        g.push_as(
+            Role::Profile,
+            Setting::new(
+                "profile",
+                "Onboard profile",
+                Kind::choice((0..PROFILES as i64).map(|i| (i, format!("Profile {}", i + 1)))),
+                Value::Int(profile as i64),
+            ),
+        );
         out.groups.push(g);
 
         let mut perf = Group::new("Performance");
@@ -169,12 +169,15 @@ impl Device for RoccatDevice {
             }
         };
         perf.push_as(Role::PollingRate, Setting::new("rate", "Polling rate", Kind::Choice(rates), Value::Int(rate)));
-        perf.push_as(Role::ActiveStage, Setting::new(
-            "stage",
-            "Active DPI stage",
-            Kind::choice((0..DPI_STAGES as i64).map(|i| (i, format!("Stage {}", i + 1)))),
-            Value::Int(s.stage() as i64),
-        ));
+        perf.push_as(
+            Role::ActiveStage,
+            Setting::new(
+                "stage",
+                "Active DPI stage",
+                Kind::choice((0..DPI_STAGES as i64).map(|i| (i, format!("Stage {}", i + 1)))),
+                Value::Int(s.stage() as i64),
+            ),
+        );
         out.groups.push(perf);
 
         let mut g = Group::new("DPI");
@@ -202,18 +205,24 @@ impl Device for RoccatDevice {
             );
         }
         let known_effect = EFFECTS.iter().any(|(e, _)| *e == s.effect());
-        g.push_as(Role::Lighting, Setting::new(
-            "effect",
-            "Effect",
-            with_current(choices(&EFFECTS), s.effect(), || format!("Effect {}", s.effect())),
-            Value::Int(s.effect() as i64),
-        ));
-        g.push_as(Role::Lighting, Setting::new(
-            "speed",
-            "Effect speed",
-            with_current(choices(&SPEEDS), s.speed(), || format!("Speed {}", s.speed())),
-            Value::Int(s.speed() as i64),
-        ));
+        g.push_as(
+            Role::Lighting,
+            Setting::new(
+                "effect",
+                "Effect",
+                with_current(choices(&EFFECTS), s.effect(), || format!("Effect {}", s.effect())),
+                Value::Int(s.effect() as i64),
+            ),
+        );
+        g.push_as(
+            Role::Lighting,
+            Setting::new(
+                "speed",
+                "Effect speed",
+                with_current(choices(&SPEEDS), s.speed(), || format!("Speed {}", s.speed())),
+                Value::Int(s.speed() as i64),
+            ),
+        );
         g.push_as(Role::Lighting, Setting::new("brightness", "Brightness", Kind::range(0, 255), Value::Int(s.brightness() as i64)));
         for (i, z) in Zone::ALL.iter().enumerate() {
             let mut c = Setting::new(format!("color.{i}"), z.name(), Kind::Color, Value::Color(s.color(*z)));
@@ -247,13 +256,9 @@ impl Device for RoccatDevice {
             g.push(setting);
             if a == action::SHORTCUT {
                 let (m, k) = b.shortcut(slot);
-                let mut keys = Setting::new(
-                    format!("shortcut.{slot}"),
-                    "  Keys",
-                    Kind::Text { max_len: 60 },
-                    Value::Text(shortcut_label(m, k)),
-                )
-                .help("Modifiers and one key joined by +, e.g. Ctrl+Shift+S");
+                let mut keys =
+                    Setting::new(format!("shortcut.{slot}"), "  Keys", Kind::Text { max_len: 60 }, Value::Text(shortcut_label(m, k)))
+                        .help("Modifiers and one key joined by +, e.g. Ctrl+Shift+S");
                 if normal_slot {
                     keys = keys.role(Role::ButtonOption(BUTTON_POS[slot]));
                 }
@@ -338,9 +343,7 @@ impl Device for RoccatDevice {
                     if a == current as i64 {
                         return Ok(());
                     }
-                    let Some((a, _)) = ACTIONS.iter().find(|(c, _)| *c as i64 == a) else {
-                        bail!("unknown button action {a}")
-                    };
+                    let Some((a, _)) = ACTIONS.iter().find(|(c, _)| *c as i64 == a) else { bail!("unknown button action {a}") };
                     match *a {
                         action::SHORTCUT => b.set_shortcut(slot, DEFAULT_SHORTCUT.0, DEFAULT_SHORTCUT.1),
                         a => b.set_action(slot, a),
@@ -390,10 +393,7 @@ pub async fn diag(api: &Api) -> Vec<String> {
         let profile = profile.unwrap_or(0);
         show(
             "settings",
-            mouse
-                .settings(profile)
-                .await
-                .map(|s| format!("checksum {}: {}", if s.checksum_ok() { "ok" } else { "BAD" }, hex(&s.raw))),
+            mouse.settings(profile).await.map(|s| format!("checksum {}: {}", if s.checksum_ok() { "ok" } else { "BAD" }, hex(&s.raw))),
         );
         show("buttons", mouse.buttons(profile).await.map(|b| hex(&b.raw)));
     }

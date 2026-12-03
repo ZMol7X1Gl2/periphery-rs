@@ -3,16 +3,8 @@
 //! HID keyboard usage page.
 
 /// Modifier bits in the order they're printed.
-const MODIFIERS: [(u8, &str); 8] = [
-    (0x01, "Ctrl"),
-    (0x02, "Shift"),
-    (0x04, "Alt"),
-    (0x08, "Win"),
-    (0x10, "RCtrl"),
-    (0x20, "RShift"),
-    (0x40, "RAlt"),
-    (0x80, "RWin"),
-];
+const MODIFIERS: [(u8, &str); 8] =
+    [(0x01, "Ctrl"), (0x02, "Shift"), (0x04, "Alt"), (0x08, "Win"), (0x10, "RCtrl"), (0x20, "RShift"), (0x40, "RAlt"), (0x80, "RWin")];
 
 /// Named keys outside the A–Z, 0–9 and F1–F12 ranges.
 const NAMED: [(u8, &str); 32] = [
@@ -75,8 +67,7 @@ pub fn key_usage(name: &str) -> Option<u8> {
 
 /// `"Ctrl + Shift + S"`.
 pub fn shortcut_label(modifiers: u8, usage: u8) -> String {
-    let mut parts: Vec<String> =
-        MODIFIERS.iter().filter(|(bit, _)| modifiers & bit != 0).map(|(_, n)| n.to_string()).collect();
+    let mut parts: Vec<String> = MODIFIERS.iter().filter(|(bit, _)| modifiers & bit != 0).map(|(_, n)| n.to_string()).collect();
     if usage != 0 {
         parts.push(key_name(usage));
     }

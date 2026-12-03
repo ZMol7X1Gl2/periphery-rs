@@ -145,8 +145,14 @@ pub async fn sleep_set(raw: &Raw, s: Sleep) -> Result<()> {
 pub enum Debounce {
     /// QMK algorithm (0 defer global, 2 defer per key, 4 eager per key,
     /// 5 eager-defer per key, 6 none) and time in ms.
-    Qmk { mode: u8, ms: u8 },
-    Telink { press: u8, release: u8 },
+    Qmk {
+        mode: u8,
+        ms: u8,
+    },
+    Telink {
+        press: u8,
+        release: u8,
+    },
 }
 
 pub async fn debounce_get(raw: &Raw) -> Result<Option<Debounce>> {
@@ -252,12 +258,7 @@ pub struct Travel {
 impl Travel {
     pub fn decode(b: [u8; 4]) -> Travel {
         let v = u32::from_le_bytes(b);
-        Travel {
-            mode: (v & 3) as u8,
-            actuation: (v >> 2 & 63) as u8,
-            rt_press: (v >> 8 & 63) as u8,
-            rt_release: (v >> 14 & 63) as u8,
-        }
+        Travel { mode: (v & 3) as u8, actuation: (v >> 2 & 63) as u8, rt_press: (v >> 8 & 63) as u8, rt_release: (v >> 14 & 63) as u8 }
     }
 }
 
@@ -349,11 +350,7 @@ pub struct KeyTravel {
 impl KeyTravel {
     fn decode(b: &[u8]) -> KeyTravel {
         let v = u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
-        KeyTravel {
-            travel: Travel::decode([b[0], b[1], b[2], b[3]]),
-            advanced: (v >> 20 & 15) as u8,
-            advanced_index: (v >> 24) as u8,
-        }
+        KeyTravel { travel: Travel::decode([b[0], b[1], b[2], b[3]]), advanced: (v >> 20 & 15) as u8, advanced_index: (v >> 24) as u8 }
     }
 }
 

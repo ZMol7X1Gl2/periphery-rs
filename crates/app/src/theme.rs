@@ -2,7 +2,10 @@
 //! colour only for status, the Inter typeface with Phosphor icons, fixed type
 //! and corner scales, and a few shared widgets (cards, chips, tabs).
 
-use eframe::egui::{self, Color32, FontData, FontDefinitions, FontFamily, FontId, Margin, Response, RichText, Rounding, Stroke, TextStyle, Theme, Ui, Visuals};
+use eframe::egui::{
+    self, Color32, FontData, FontDefinitions, FontFamily, FontId, Margin, Response, RichText, Rounding, Stroke, TextStyle, Theme, Ui,
+    Visuals,
+};
 
 /// Icons, drawn from the Phosphor font: `theme::icon::MOUSE`.
 pub use egui_phosphor::regular as icon;

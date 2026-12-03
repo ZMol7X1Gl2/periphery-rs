@@ -209,14 +209,16 @@ struct Parser<'a> {
 
 impl Parser<'_> {
     fn eat(&mut self, op: &str) -> bool {
-        if self.t.get(self.i) == Some(&Tok::Op(match op {
-            "&&" => "&&",
-            "||" => "||",
-            "(" => "(",
-            ")" => ")",
-            "!" => "!",
-            _ => return false,
-        })) {
+        if self.t.get(self.i)
+            == Some(&Tok::Op(match op {
+                "&&" => "&&",
+                "||" => "||",
+                "(" => "(",
+                ")" => ")",
+                "!" => "!",
+                _ => return false,
+            }))
+        {
             self.i += 1;
             true
         } else {

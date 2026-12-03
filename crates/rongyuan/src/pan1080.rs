@@ -201,16 +201,8 @@ impl DpiTable {
 
 /// Default DPIs and colours for stages added beyond what the mouse stores.
 pub const DEFAULT_DPIS: [u16; MAX_STAGES] = [400, 800, 1200, 1600, 2400, 3200, 4000, 6400];
-pub const DEFAULT_COLORS: [[u8; 3]; MAX_STAGES] = [
-    [0xFF, 0, 0],
-    [0xFF, 0x80, 0],
-    [0xFF, 0xFF, 0],
-    [0, 0xFF, 0],
-    [0, 0xFF, 0xFF],
-    [0, 0, 0xFF],
-    [0xFF, 0, 0xFF],
-    [0xFF, 0xFF, 0xFF],
-];
+pub const DEFAULT_COLORS: [[u8; 3]; MAX_STAGES] =
+    [[0xFF, 0, 0], [0xFF, 0x80, 0], [0xFF, 0xFF, 0], [0, 0xFF, 0], [0, 0xFF, 0xFF], [0, 0, 0xFF], [0xFF, 0, 0xFF], [0xFF, 0xFF, 0xFF]];
 
 /// Button slots: the first six entries of the default matrix the web driver
 /// ships for these mice (`1 0 F0 0`, `1 0 F1 0`, `1 0 F2 0`, `1 0 F4 0`,
@@ -277,8 +269,7 @@ impl Mouse {
     /// Whether `d` is the vendor collection of a supported wired mouse or
     /// receiver (other Rongyuan devices share the filter).
     pub fn is_candidate(d: &DeviceInfo) -> bool {
-        Self::FILTER.matches(d)
-            && (models::MOUSE_PIDS.contains(&d.product_id) || models::receiver_max_rate(d.product_id).is_some())
+        Self::FILTER.matches(d) && (models::MOUSE_PIDS.contains(&d.product_id) || models::receiver_max_rate(d.product_id).is_some())
     }
 
     /// The vendor collection of every supported wired mouse or receiver.
@@ -469,9 +460,7 @@ mod tests {
     fn dpi_roundtrip() {
         let t = DpiTable {
             current: 1,
-            stages: (0..6)
-                .map(|i| DpiStage { x: DEFAULT_DPIS[i], y: DEFAULT_DPIS[i], color: DEFAULT_COLORS[i] })
-                .collect(),
+            stages: (0..6).map(|i| DpiStage { x: DEFAULT_DPIS[i], y: DEFAULT_DPIS[i], color: DEFAULT_COLORS[i] }).collect(),
         };
         let w = t.to_write(2);
         assert_eq!(&w[..4], &[cmd::SET_DPI, 2, 1, 6]);

@@ -10,8 +10,8 @@ pub mod backup;
 pub mod unknown;
 
 pub use async_trait::async_trait;
-pub use hid_transport as hid;
 use hid::{Api, Filter};
+pub use hid_transport as hid;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeviceKind {
@@ -358,11 +358,7 @@ pub struct Keymap {
 
 impl Keymap {
     pub fn label_for(&self, code: u16) -> Option<&str> {
-        self.catalog
-            .iter()
-            .flat_map(|g| g.codes.iter())
-            .find(|(c, _)| *c == code)
-            .map(|(_, l)| l.as_str())
+        self.catalog.iter().flat_map(|g| g.codes.iter()).find(|(c, _)| *c == code).map(|(_, l)| l.as_str())
     }
 }
 

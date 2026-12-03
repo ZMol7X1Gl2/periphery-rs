@@ -76,13 +76,7 @@ impl MouseStatus {
         if r[6] & 2 == 0 {
             return MouseStatus::default();
         }
-        MouseStatus {
-            paired: true,
-            online: r[4] == 0,
-            battery: r[2],
-            can_send: r[5] == 1,
-            can_read: r[0] == 1,
-        }
+        MouseStatus { paired: true, online: r[4] == 0, battery: r[2], can_send: r[5] == 1, can_read: r[0] == 1 }
     }
 }
 

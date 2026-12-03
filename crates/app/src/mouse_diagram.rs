@@ -168,8 +168,11 @@ fn facets() -> &'static [Facet] {
             for j in 0..COLS.len() - 1 {
                 let (a, b, c, d) = (g[i][j], g[i][j + 1], g[i + 1][j + 1], g[i + 1][j]);
                 let tris = if (i + j) % 2 == 0 { [[a, b, c], [a, c, d]] } else { [[a, b, d], [b, c, d]] };
-                let button = (ROWS[i + 1] <= SPLIT && (1..COLS.len() - 2).contains(&j))
-                    .then_some(if j < MID { ButtonPos::Left } else { ButtonPos::Right });
+                let button = (ROWS[i + 1] <= SPLIT && (1..COLS.len() - 2).contains(&j)).then_some(if j < MID {
+                    ButtonPos::Left
+                } else {
+                    ButtonPos::Right
+                });
                 for t in tris {
                     let pts = t.map(|v| pos2(v[0], v[1]));
                     let area = ((pts[1] - pts[0]).x * (pts[2] - pts[0]).y - (pts[2] - pts[0]).x * (pts[1] - pts[0]).y).abs();

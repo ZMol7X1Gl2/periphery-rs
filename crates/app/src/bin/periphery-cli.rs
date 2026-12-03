@@ -1,8 +1,8 @@
 //! Command-line access to every supported device.
 
 use anyhow::{Context, Result, bail};
-use periphery_core::backup::{self, Backup};
 use periphery::request;
+use periphery_core::backup::{self, Backup};
 use periphery_core::hid::Api;
 use periphery_core::unknown::unknown_devices;
 use periphery_core::{Device, Kind, Snapshot, Value, discover_all};
@@ -51,11 +51,18 @@ async fn run() -> Result<()> {
             }
             let unknown: Vec<_> = unknown_devices(&api, &periphery::drivers()).into_iter().filter(|u| u.is_configurable()).collect();
             if !unknown.is_empty() {
-                println!("
-not supported yet (request support with the link):");
+                println!(
+                    "
+not supported yet (request support with the link):"
+                );
                 for u in &unknown {
-                    println!("  {} {}
-    {}", u.id(), u.name(), request::new_issue_url(u, &format!("cli, {}", std::env::consts::OS)));
+                    println!(
+                        "  {} {}
+    {}",
+                        u.id(),
+                        u.name(),
+                        request::new_issue_url(u, &format!("cli, {}", std::env::consts::OS))
+                    );
                 }
             }
         }
@@ -81,9 +88,7 @@ not supported yet (request support with the link):");
             let Some(labels) = km.labels.get(layer) else { bail!("no layer {layer}") };
             println!("{}", km.layer_names[layer]);
             for r in 0..km.rows as usize {
-                let row: Vec<String> = (0..km.cols as usize)
-                    .map(|c| format!("{:>7}", labels[r * km.cols as usize + c]))
-                    .collect();
+                let row: Vec<String> = (0..km.cols as usize).map(|c| format!("{:>7}", labels[r * km.cols as usize + c])).collect();
                 println!("{}", row.join(""));
             }
         }
@@ -121,7 +126,13 @@ not supported yet (request support with the link):");
             let file = args.get(2).context(USAGE)?;
             let b = Backup::capture(devices[i].as_mut()).await?;
             std::fs::write(file, b.to_json())?;
-            println!("saved {} settings, {} keymap layers, {} per-key settings, {} pair lists to {file}", b.settings.len(), b.keymap.as_ref().map_or(0, Vec::len), b.key_properties.len(), b.pairs.len());
+            println!(
+                "saved {} settings, {} keymap layers, {} per-key settings, {} pair lists to {file}",
+                b.settings.len(),
+                b.keymap.as_ref().map_or(0, Vec::len),
+                b.key_properties.len(),
+                b.pairs.len()
+            );
         }
         Some("restore") => {
             let i = pick(&mut devices, args.get(1))?;
@@ -171,11 +182,13 @@ fn print_snapshot(s: &Snapshot) {
         println!("\n[{}]", g.label);
         for st in &g.settings {
             let v = match (&st.kind, &st.value) {
-                (Kind::Choice(opts), Value::Int(x)) => {
-                    opts.iter().find(|(o, _)| o == x).map_or(x.to_string(), |(_, l)| l.clone())
-                }
+                (Kind::Choice(opts), Value::Int(x)) => opts.iter().find(|(o, _)| o == x).map_or(x.to_string(), |(_, l)| l.clone()),
                 (Kind::Range { scale, unit, .. }, Value::Int(x)) => {
-                    if *scale == 1.0 { format!("{x}{unit}") } else { format!("{:.1}{unit}", *x as f64 * scale) }
+                    if *scale == 1.0 {
+                        format!("{x}{unit}")
+                    } else {
+                        format!("{:.1}{unit}", *x as f64 * scale)
+                    }
                 }
                 (_, Value::Bool(b)) => (if *b { "on" } else { "off" }).into(),
                 (_, Value::Color([r, g, b])) => format!("#{r:02x}{g:02x}{b:02x}"),
@@ -241,8 +254,11 @@ async fn diag(api: &Api) -> Result<()> {
                 continue;
             }
         };
-        println!("
-logitech index {:#04x} on {:04x}, HID++ {}.{}", dev.index, dev.product_id, dev.protocol.0, dev.protocol.1);
+        println!(
+            "
+logitech index {:#04x} on {:04x}, HID++ {}.{}",
+            dev.index, dev.product_id, dev.protocol.0, dev.protocol.1
+        );
         let show = |label: &str, r: anyhow::Result<String>| match r {
             Ok(v) => println!("  {label:<14} {v}"),
             Err(e) => println!("  {label:<14} ERROR {e:#}"),

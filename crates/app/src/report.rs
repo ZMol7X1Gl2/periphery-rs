@@ -135,7 +135,10 @@ impl ReportWindow {
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .open(&mut open)
             .show(ctx, |ui| {
-                ui.label(RichText::new("Tick what went wrong. The report opens on GitHub, where you can read and edit it before sending.").weak());
+                ui.label(
+                    RichText::new("Tick what went wrong. The report opens on GitHub, where you can read and edit it before sending.")
+                        .weak(),
+                );
                 ui.add_space(8.0);
                 ui.label(RichText::new("Recent actions (UTC)").semibold());
                 self.list(ui, activity);
@@ -152,7 +155,8 @@ impl ReportWindow {
                     let picked = self.picked(activity);
                     let ready = !picked.is_empty() || !self.text.trim().is_empty();
                     let (fill, on) = theme::accent(ui.visuals());
-                    let open_issue = egui::Button::new(RichText::new(format!("{}  Open GitHub issue", icon::ARROW_SQUARE_OUT)).color(on)).fill(fill);
+                    let open_issue =
+                        egui::Button::new(RichText::new(format!("{}  Open GitHub issue", icon::ARROW_SQUARE_OUT)).color(on)).fill(fill);
                     if ui.add_enabled(ready, open_issue).clicked() {
                         ui.ctx().open_url(egui::OpenUrl::new_tab(self.issue_url(&picked, device)));
                         close = true;

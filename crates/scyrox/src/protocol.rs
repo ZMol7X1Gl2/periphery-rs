@@ -151,10 +151,7 @@ impl Sensor {
         let (step, hi_min) = self.ranges();
         let step = if dpi >= hi_min { step * 2 } else { step };
         if dpi < step || dpi > self.max_dpi() || dpi % step != 0 {
-            return Err(format!(
-                "{dpi} DPI is not valid for {self:?} (multiples of {step}, max {})",
-                self.max_dpi()
-            ));
+            return Err(format!("{dpi} DPI is not valid for {self:?} (multiples of {step}, max {})", self.max_dpi()));
         }
         Ok(())
     }
@@ -174,13 +171,7 @@ impl Sensor {
             }
             Sensor::Paw3955 => {
                 let hi = ((raw >> 16) & 3) as u8;
-                vec![
-                    raw as u8,
-                    (raw >> 8) as u8,
-                    raw as u8,
-                    (raw >> 8) as u8,
-                    (hi << 2) | (hi << 6) | ex,
-                ]
+                vec![raw as u8, (raw >> 8) as u8, raw as u8, (raw >> 8) as u8, (hi << 2) | (hi << 6) | ex]
             }
         };
         out.push(data_checksum(&out));
@@ -235,12 +226,17 @@ pub enum KeyAction {
     ScrollDown,
     ReportRateSwitch,
     /// Repeated left clicks every `interval` ms (10-255), `times` 0-3 (0 = while held).
-    Fire { interval: u8, times: u8 },
+    Fire {
+        interval: u8,
+        times: u8,
+    },
     /// Combo key or media key; the keys live in the button's shortcut block.
     Shortcut,
     /// Macro stored in the button's macro block; `cycle` is a repeat count or
     /// one of the [`cycle`] modes.
-    Macro { cycle: u8 },
+    Macro {
+        cycle: u8,
+    },
     Other(u8, u16),
 }
 
@@ -445,8 +441,7 @@ impl Shortcut {
     /// "ctrl+shift+s" or "media:mute"
     pub fn parse(s: &str) -> Option<Self> {
         let keys = s.split('+').map(HidKey::parse).collect::<Option<Vec<_>>>()?;
-        let ok = (1..=Self::MAX_KEYS).contains(&keys.len())
-            && (keys.len() == 1 || keys.iter().all(|k| k.kind != 2 && k.kind != 4));
+        let ok = (1..=Self::MAX_KEYS).contains(&keys.len()) && (keys.len() == 1 || keys.iter().all(|k| k.kind != 2 && k.kind != 4));
         ok.then_some(Shortcut(keys))
     }
 }
@@ -594,10 +589,7 @@ mod tests {
         // Bytes read from a Scyrox mouse (key-function area).
         assert_eq!(KeyAction::Left.flash_block(0), [0x01, 0x01, 0x00, 0x53]);
         assert_eq!(KeyAction::DpiLoop.flash_block(5), [0x02, 0x01, 0x00, 0x52]);
-        assert_eq!(
-            KeyAction::decode(0x04, 0x0a03),
-            KeyAction::Fire { interval: 10, times: 3 }
-        );
+        assert_eq!(KeyAction::decode(0x04, 0x0a03), KeyAction::Fire { interval: 10, times: 3 });
         assert_eq!(KeyAction::Fire { interval: 10, times: 3 }.flash_block(10), [0x04, 0x0a, 0x03, 0x44]);
     }
 
@@ -622,10 +614,7 @@ mod tests {
         let a = HidKey::parse("a").unwrap();
         let m = Macro {
             name: "test".into(),
-            events: vec![
-                MacroEvent { press: true, key: a, delay_ms: 30 },
-                MacroEvent { press: false, key: a, delay_ms: 300 },
-            ],
+            events: vec![MacroEvent { press: true, key: a, delay_ms: 30 }, MacroEvent { press: false, key: a, delay_ms: 300 }],
         };
         let b = m.encode();
         assert_eq!(b.len(), 33 + 2 * 5);

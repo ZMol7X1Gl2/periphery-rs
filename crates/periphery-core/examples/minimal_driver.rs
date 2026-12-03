@@ -78,12 +78,7 @@ impl Device for ExampleDevice {
         out.status.push(("Firmware".into(), "1.0".into()));
 
         let mut g = Group::new("Performance");
-        g.push(Setting::new(
-            "dpi",
-            "DPI",
-            Kind::range_unit(100, 16000, 50, 1.0, " DPI"),
-            Value::Int(self.mouse.dpi as i64),
-        ));
+        g.push(Setting::new("dpi", "DPI", Kind::range_unit(100, 16000, 50, 1.0, " DPI"), Value::Int(self.mouse.dpi as i64)));
         g.push(Setting::new(
             "rate",
             "Polling rate",

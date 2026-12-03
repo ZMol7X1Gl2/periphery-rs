@@ -56,10 +56,7 @@ pub struct Definition {
 
 impl Definition {
     pub fn custom_labels(&self) -> Vec<String> {
-        self.custom_keycodes
-            .iter()
-            .map(|c| c.short_name.clone().unwrap_or_else(|| c.name.clone()))
-            .collect()
+        self.custom_keycodes.iter().map(|c| c.short_name.clone().unwrap_or_else(|| c.name.clone())).collect()
     }
 
     pub fn has_feature(&self, f: &str) -> bool {
@@ -95,8 +92,8 @@ pub async fn load(vid: u16, pid: u16, via_protocol: u16, json_version: u32) -> R
         }
         None => return Ok(None),
     };
-    let def: Definition = serde_json::from_str(&text)
-        .with_context(|| format!("{name} is not a supported definition (needs pre-parsed layouts.keys)"))?;
+    let def: Definition =
+        serde_json::from_str(&text).with_context(|| format!("{name} is not a supported definition (needs pre-parsed layouts.keys)"))?;
     Ok(Some(def))
 }
 

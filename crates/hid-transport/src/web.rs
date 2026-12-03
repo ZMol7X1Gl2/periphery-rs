@@ -30,11 +30,8 @@ pub(crate) struct Handle {
 }
 
 fn js_err(e: JsValue) -> anyhow::Error {
-    let text = e
-        .dyn_ref::<js_sys::Error>()
-        .map(|e| String::from(e.message()))
-        .or_else(|| e.as_string())
-        .unwrap_or_else(|| format!("{e:?}"));
+    let text =
+        e.dyn_ref::<js_sys::Error>().map(|e| String::from(e.message())).or_else(|| e.as_string()).unwrap_or_else(|| format!("{e:?}"));
     anyhow!(text)
 }
 
@@ -83,7 +80,9 @@ impl Api {
             if id != 0 {
                 report.push(id);
             }
-            report.extend(Uint8Array::new_with_byte_offset_and_length(&data.buffer(), data.byte_offset() as u32, data.byte_length() as u32).to_vec());
+            report.extend(
+                Uint8Array::new_with_byte_offset_and_length(&data.buffer(), data.byte_offset() as u32, data.byte_length() as u32).to_vec(),
+            );
             let _ = tx.unbounded_send(report);
         });
         dev.add_event_listener_with_callback("inputreport", on_report.as_ref().unchecked_ref()).map_err(js_err)?;
@@ -197,7 +196,8 @@ impl Device {
     pub async fn get_feature_report(&self, buf: &mut [u8]) -> Result<usize> {
         let Some(&id) = buf.first() else { bail!("empty buffer") };
         let view: js_sys::DataView = JsFuture::from(self.dev.receive_feature_report(id)).await.map_err(js_err)?.unchecked_into();
-        let mut data = Uint8Array::new_with_byte_offset_and_length(&view.buffer(), view.byte_offset() as u32, view.byte_length() as u32).to_vec();
+        let mut data =
+            Uint8Array::new_with_byte_offset_and_length(&view.buffer(), view.byte_offset() as u32, view.byte_length() as u32).to_vec();
         // Chrome leads numbered feature reports with their id; hidapi too.
         if id != 0 && data.first() == Some(&id) {
             data.remove(0);
@@ -212,9 +212,7 @@ impl Device {
 pub(crate) async fn sleep(d: Duration) {
     let ms = d.as_millis().min(i32::MAX as u128) as i32;
     let promise = Promise::new(&mut |resolve, _| {
-        let _ = web_sys::window()
-            .expect("browser window")
-            .set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms);
+        let _ = web_sys::window().expect("browser window").set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms);
     });
     let _ = JsFuture::from(promise).await;
 }

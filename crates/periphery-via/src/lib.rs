@@ -1,12 +1,11 @@
 //! Periphery adapter for QMK/VIA keyboards (any brand), with Keychron
 //! extensions when present. Protocol code lives in the `qmk-via` crate.
 
-
 use anyhow::{Result, bail};
 use periphery_core::hid::{Api, DeviceInfo as HidInfo, Filter};
 use periphery_core::{
-    Device, DeviceInfo, DeviceKind, Driver, Group, KeyPair, KeyPairList, KeyProperty, Keymap, Kind,
-    LayoutKey, Setting, Snapshot, Value, async_trait,
+    Device, DeviceInfo, DeviceKind, Driver, Group, KeyPair, KeyPairList, KeyProperty, Keymap, Kind, LayoutKey, Setting, Snapshot, Value,
+    async_trait,
 };
 
 use definition::{Definition, KEYCHRON_VID};
@@ -280,7 +279,12 @@ impl ViaKeyboard {
             }
             Some(Debounce::Telink { press, release }) => {
                 g.push(Setting::new("debounce.press", "Press debounce", Kind::range_unit(0, 50, 1, 1.0, " ms"), Value::Int(press as i64)));
-                g.push(Setting::new("debounce.release", "Release debounce", Kind::range_unit(1, 50, 1, 1.0, " ms"), Value::Int(release as i64)));
+                g.push(Setting::new(
+                    "debounce.release",
+                    "Release debounce",
+                    Kind::range_unit(1, 50, 1, 1.0, " ms"),
+                    Value::Int(release as i64),
+                ));
             }
             None => {}
         }
@@ -326,12 +330,22 @@ impl ViaKeyboard {
         let Some(s) = self.sleep else { return Ok(None) };
         let mut g = Group::new("Power");
         if s.backlight > 0 {
-            g.push(Setting::new("sleep.backlight", "Backlight off after", secs_choice(&SLEEP_BACKLIGHT, s.backlight), Value::Int(s.backlight as i64)));
+            g.push(Setting::new(
+                "sleep.backlight",
+                "Backlight off after",
+                secs_choice(&SLEEP_BACKLIGHT, s.backlight),
+                Value::Int(s.backlight as i64),
+            ));
         }
         if s.magnet_scan > 0 {
             g.push(
-                Setting::new("sleep.magnet", "Switch scanning idle after", secs_choice(&SLEEP_MAGNET, s.magnet_scan), Value::Int(s.magnet_scan as i64))
-                    .help("Must be between the backlight and sleep times"),
+                Setting::new(
+                    "sleep.magnet",
+                    "Switch scanning idle after",
+                    secs_choice(&SLEEP_MAGNET, s.magnet_scan),
+                    Value::Int(s.magnet_scan as i64),
+                )
+                .help("Must be between the backlight and sleep times"),
             );
         }
         if s.sleep > 0 {
@@ -354,13 +368,8 @@ impl ViaKeyboard {
         }
         let custom = def.custom_labels();
         let per_layer = rows as usize * cols as usize;
-        let codes: Vec<Vec<u16>> = bytes
-            .chunks(2)
-            .map(|c| u16::from_be_bytes([c[0], c[1]]))
-            .collect::<Vec<_>>()
-            .chunks(per_layer)
-            .map(<[u16]>::to_vec)
-            .collect();
+        let codes: Vec<Vec<u16>> =
+            bytes.chunks(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>().chunks(per_layer).map(<[u16]>::to_vec).collect();
         let labels = codes.iter().map(|l| l.iter().map(|c| keycodes::label(*c, &custom)).collect()).collect();
         let layer_names = (0..self.layers as usize)
             .map(|i| match def.layers.get(i) {
@@ -373,12 +382,7 @@ impl ViaKeyboard {
         Ok(Some(Keymap {
             rows,
             cols,
-            layout: def
-                .layouts
-                .keys
-                .iter()
-                .map(|k| LayoutKey { row: k.row, col: k.col, x: k.x, y: k.y, w: k.w, h: k.h })
-                .collect(),
+            layout: def.layouts.keys.iter().map(|k| LayoutKey { row: k.row, col: k.col, x: k.x, y: k.y, w: k.w, h: k.h }).collect(),
             layer_names,
             codes,
             labels,
@@ -424,18 +428,26 @@ impl ViaKeyboard {
                 Kind::choice([(keychron::HE_STATIC as i64, "Fixed"), (keychron::HE_RAPID_TRIGGER as i64, "Rapid")]),
                 per_key(&|t| t.mode as i64),
             ));
-            props.push(prop("he.key.rt_press", "RT press sensitivity", "Rapid-trigger press distance per key.", mm(1), per_key(&|t| t.rt_press as i64)));
-            props.push(prop("he.key.rt_release", "RT release sensitivity", "Rapid-trigger release distance per key.", mm(1), per_key(&|t| t.rt_release as i64)));
+            props.push(prop(
+                "he.key.rt_press",
+                "RT press sensitivity",
+                "Rapid-trigger press distance per key.",
+                mm(1),
+                per_key(&|t| t.rt_press as i64),
+            ));
+            props.push(prop(
+                "he.key.rt_release",
+                "RT release sensitivity",
+                "Rapid-trigger release distance per key.",
+                mm(1),
+                per_key(&|t| t.rt_release as i64),
+            ));
             props.push(KeyProperty {
                 id: "he.key.advanced".into(),
                 label: "Advanced keys".into(),
                 help: Some("Keys with DKS, toggle, turbo or similar functions (read-only here).".into()),
                 kind: Kind::Info,
-                values: p
-                    .keys
-                    .iter()
-                    .map(|k| keychron::advanced_label(k.advanced).map(|l| Value::Text(l.into())))
-                    .collect(),
+                values: p.keys.iter().map(|k| keychron::advanced_label(k.advanced).map(|l| Value::Text(l.into()))).collect(),
                 default_label: String::new(),
                 resettable: false,
             });
@@ -516,9 +528,7 @@ impl ViaKeyboard {
             bail!("no macro M{index}");
         }
         let custom = self.def.as_ref().map(Definition::custom_labels).unwrap_or_default();
-        let code_for = |name: &str| {
-            (0u16..=0xFF).find(|c| keycodes::label(*c, &custom).eq_ignore_ascii_case(name))
-        };
+        let code_for = |name: &str| (0u16..=0xFF).find(|c| keycodes::label(*c, &custom).eq_ignore_ascii_case(name));
         let mut all = self.macro_bytes.clone();
         all[index] = macros::from_text(text, &code_for)?;
         let buf = macros::join(&all, self.macro_size as usize)?;

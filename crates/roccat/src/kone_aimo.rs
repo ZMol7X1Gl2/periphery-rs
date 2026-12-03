@@ -77,12 +77,7 @@ impl KoneAimo {
     pub fn filters() -> Vec<Filter> {
         MODELS
             .iter()
-            .map(|m| Filter {
-                vendor_id: Some(VENDOR_ID),
-                product_id: Some(m.product_id),
-                usage_page: Some(USAGE_PAGE),
-                usage: None,
-            })
+            .map(|m| Filter { vendor_id: Some(VENDOR_ID), product_id: Some(m.product_id), usage_page: Some(USAGE_PAGE), usage: None })
             .collect()
     }
 
@@ -99,9 +94,7 @@ impl KoneAimo {
     /// a Kone Aimo 16K: only the `0x0A` and `0x0C` collections reached the
     /// page).
     pub fn candidates(api: &Api) -> Vec<&DeviceInfo> {
-        Self::listings(api)
-            .filter(|d| Self::filters().iter().any(|f| f.matches(d)) && d.interface_number <= 0)
-            .collect()
+        Self::listings(api).filter(|d| Self::filters().iter().any(|f| f.matches(d)) && d.interface_number <= 0).collect()
     }
 
     pub async fn open(api: &Api, info: &DeviceInfo) -> Result<Self> {
@@ -225,8 +218,7 @@ impl KoneAimo {
 }
 
 /// Lighting effects (settings byte 33).
-pub const EFFECTS: [(u8, &str); 6] =
-    [(0, "Off"), (1, "Static"), (2, "Blinking"), (3, "Breathing"), (4, "Heartbeat"), (7, "Wave")];
+pub const EFFECTS: [(u8, &str); 6] = [(0, "Off"), (1, "Static"), (2, "Blinking"), (3, "Breathing"), (4, "Heartbeat"), (7, "Wave")];
 /// Effect speeds (settings byte 34).
 pub const SPEEDS: [(u8, &str); 3] = [(1, "Slow"), (2, "Medium"), (3, "Fast")];
 
@@ -348,9 +340,7 @@ impl Settings {
     }
 
     pub fn set_report_rate(&mut self, hz: u16) -> Result<()> {
-        let Some(i) = REPORT_RATES.iter().position(|r| *r == hz) else {
-            bail!("polling rate must be one of {REPORT_RATES:?} Hz")
-        };
+        let Some(i) = REPORT_RATES.iter().position(|r| *r == hz) else { bail!("polling rate must be one of {REPORT_RATES:?} Hz") };
         self.raw[26] = i as u8;
         Ok(())
     }

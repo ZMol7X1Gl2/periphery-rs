@@ -125,7 +125,9 @@ mod tests {
     #[test]
     fn bug_report_is_prefilled() {
         let url = bug_report_url(Some("Keychron Q1"), "no reply to command 0x01", "Device: Keychron Q1 (3434:0110)\n", "desktop, macos");
-        assert!(url.starts_with("https://github.com/ZMol7X1Gl2/periphery-rs/issues/new?template=bug-report.yml&title=Keychron%20Q1%3A%20no%20reply"));
+        assert!(url.starts_with(
+            "https://github.com/ZMol7X1Gl2/periphery-rs/issues/new?template=bug-report.yml&title=Keychron%20Q1%3A%20no%20reply"
+        ));
         assert!(url.contains("&device=Keychron%20Q1&"));
         assert!(url.contains("3434%3A0110"));
         assert!(url.contains("desktop%2C%20macos"));
