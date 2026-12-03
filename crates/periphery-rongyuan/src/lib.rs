@@ -1,11 +1,11 @@
-//! Periphery adapter for Rongyuan-firmware mice (protocol in the `rongyuan`
+//! Periphery adapter for Rongyuan-firmware mice (protocol in the `rongyuan-hid`
 //! crate): the Ajazz AJ179 and AJ159 series, wired or through their receiver.
 
 use anyhow::{Result, bail};
 use periphery_core::hid::{Api, DeviceInfo as HidInfo, Filter};
 use periphery_core::{ButtonPos, Device, DeviceInfo, DeviceKind, Driver, Group, Kind, Role, Setting, Snapshot, Value, async_trait};
-use rongyuan::pan1080::{ACTIONS, BUTTONS, DEFAULT_COLORS, DEFAULT_DPIS, DpiStage, Options, REPORT_RATES, action_label};
-use rongyuan::{Model, Mouse, models};
+use rongyuan_hid::pan1080::{ACTIONS, BUTTONS, DEFAULT_COLORS, DEFAULT_DPIS, DpiStage, Options, REPORT_RATES, action_label};
+use rongyuan_hid::{Model, Mouse, models};
 
 pub struct RongyuanDriver;
 

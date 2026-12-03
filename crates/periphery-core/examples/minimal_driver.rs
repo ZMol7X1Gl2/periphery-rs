@@ -11,7 +11,7 @@ use periphery_core::hid::{Api, Filter};
 use periphery_core::{Device, DeviceInfo, DeviceKind, Driver, Group, Kind, Setting, Snapshot, Value, async_trait};
 
 // ------------------------------------------------------------------------
-// In a real driver this part lives in a protocol crate (e.g. `scyrox`,
+// In a real driver this part lives in a protocol crate (e.g. `scyrox-hid`,
 // `logitech-hidpp`): HID transport, command ids, encodings. It must not
 // depend on periphery-core. Its I/O methods are `async fn`s over
 // `hid_transport::Device`, so it also runs in the browser.

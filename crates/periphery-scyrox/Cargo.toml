@@ -5,8 +5,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+readme = "../../README.md"
+homepage.workspace = true
+keywords = ["scyrox", "mouse", "peripherals"]
+categories.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-periphery-core = { path = "../periphery-core" }
-scyrox = { path = "../scyrox" }
+periphery-core.workspace = true
+scyrox-hid.workspace = true

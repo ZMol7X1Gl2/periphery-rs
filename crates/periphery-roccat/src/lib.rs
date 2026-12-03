@@ -1,15 +1,15 @@
-//! Periphery adapter for ROCCAT mice (protocol in the `roccat` crate): the
+//! Periphery adapter for ROCCAT mice (protocol in the `roccat-hid` crate): the
 //! Kone Aimo and Kone Aimo Remastered. Settings shown and edited are those of
 //! the active onboard profile.
 
 use anyhow::{Result, bail};
 use periphery_core::hid::{Api, Filter};
 use periphery_core::{ButtonPos, Device, DeviceInfo, DeviceKind, Driver, Group, Kind, Role, Setting, Snapshot, Value, async_trait};
-use roccat::keys::{parse_shortcut, shortcut_label};
-use roccat::kone_aimo::{
+use roccat_hid::keys::{parse_shortcut, shortcut_label};
+use roccat_hid::kone_aimo::{
     ACTIONS, BUTTON_NAMES, DPI_STAGES, EFFECTS, PROFILES, REPORT_RATES, SLOTS, SPEEDS, VENDOR_ID, Zone, action, action_name,
 };
-use roccat::{Buttons, KoneAimo};
+use roccat_hid::{Buttons, KoneAimo};
 
 pub struct RoccatDriver;
 

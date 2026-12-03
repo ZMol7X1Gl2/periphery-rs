@@ -1,6 +1,6 @@
-//! Periphery adapter for Scyrox mice (protocol in the `scyrox` crate).
+//! Periphery adapter for Scyrox mice (protocol in the `scyrox-hid` crate).
 
-use scyrox::{config, device, keys, protocol};
+use scyrox_hid::{config, device, keys, protocol};
 
 use std::time::Duration;
 

@@ -12,6 +12,9 @@ release workflow turns Unreleased into the new version.
 
 ### Added
 
+- `cargo install periphery-app` installs Periphery from crates.io. The
+  protocol libraries are published too (`logitech-hidpp`, `qmk-via`,
+  `roccat-hid`, `rongyuan-hid`, `scyrox-hid`, `hid-transport`).
 - Devices whose support hasn't been tested on real hardware yet (Ajazz mice,
   the original ROCCAT Kone Aimo, Scyrox mice other than the 8K receiver) are
   marked **experimental**. The app asks before it writes the first change to
