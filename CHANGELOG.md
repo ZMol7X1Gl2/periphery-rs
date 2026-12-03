@@ -18,6 +18,11 @@ release workflow turns Unreleased into the new version.
   keyboard let you look around every page (also `#demo` on the web app and
   `--demo` on the desktop). Nothing is sent to hardware.
 
+### Fixed
+
+- Keymap key labels like “Home”, “Down” or “MO(1)” no longer break in the
+  middle; they shrink to fit the key instead.
+
 ## [0.4.0] - 2026-10-22
 
 ### Added
