@@ -3,8 +3,8 @@ name: Release
 # Run it from the Actions tab (or `gh workflow run release.yml -f bump=patch`)
 # to release master: it picks the next version, turns the Unreleased section
 # of CHANGELOG.md into that version (it refuses when Unreleased is empty),
-# bumps Cargo.toml, commits, tags, builds the Windows zip and publishes a
-# GitHub release with that changelog section as its notes. Versions with a
+# bumps Cargo.toml, commits, tags, builds Windows, Linux and macOS archives
+# and publishes a GitHub release with that changelog section as its notes. Versions with a
 # suffix (0.3.0-rc.1) become pre-releases.
 #
 # Pushing a tag like `v0.3.0` by hand still builds and publishes that tag.
@@ -71,11 +71,22 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "Tagged $tag" >> "$GITHUB_STEP_SUMMARY"
 
-  windows:
+  build:
     needs: prepare
     # Runs after prepare, or on its own for a pushed tag.
     if: always() && (needs.prepare.result == 'success' || (needs.prepare.result == 'skipped' && github.ref_type == 'tag'))
-    runs-on: windows-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: windows-x64
+            os: windows-latest
+          - platform: linux-x64
+            # The oldest available runner, so the binary runs on older glibc.
+            os: ubuntu-22.04
+          - platform: macos-universal
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
     env:
       TAG: ${{ needs.prepare.outputs.tag || github.ref_name }}
     steps:
@@ -83,33 +94,82 @@ jobs:
         with:
           ref: ${{ env.TAG }}
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-universal' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.platform }}
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libudev-dev libgtk-3-dev libxkbcommon-dev
 
       - name: Test
         run: cargo test --workspace --locked
 
-      - name: Build release binaries
+      - name: Build (Windows, Linux)
+        if: runner.os != 'macOS'
         run: cargo build --release --locked --bin periphery --bin periphery-cli
 
-      - name: Package
+      - name: Build (macOS universal)
+        if: runner.os == 'macOS'
+        run: |
+          for t in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked --target "$t" --bin periphery --bin periphery-cli
+          done
+          mkdir -p target/release
+          for b in periphery periphery-cli; do
+            lipo -create -output "target/release/$b" \
+              "target/aarch64-apple-darwin/release/$b" "target/x86_64-apple-darwin/release/$b"
+          done
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $name = "periphery-$env:TAG-windows-x64"
+          $name = "periphery-$env:TAG-${{ matrix.platform }}"
           New-Item -ItemType Directory -Path $name | Out-Null
           Copy-Item target/release/periphery.exe, target/release/periphery-cli.exe, README.md, CHANGELOG.md, LICENSE-MIT, LICENSE-APACHE -Destination $name
           Compress-Archive -Path "$name/*" -DestinationPath "$name.zip"
-          "ZIP=$name.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "ARCHIVE=$name.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Package (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: |
+          name="periphery-$TAG-${{ matrix.platform }}"
+          mkdir "$name"
+          cp target/release/periphery target/release/periphery-cli README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "$name/"
+          if [[ "$RUNNER_OS" == Linux ]]; then cp packaging/linux/70-periphery.rules "$name/"; fi
+          tar -czf "$name.tar.gz" "$name"
+          echo "ARCHIVE=$name.tar.gz" >> "$GITHUB_ENV"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: periphery-windows-x64
-          path: ${{ env.ZIP }}
+          name: periphery-${{ matrix.platform }}
+          path: ${{ env.ARCHIVE }}
+
+  publish:
+    needs: [prepare, build]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.prepare.outputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
         run: |
           # Suffixed versions (v0.3.0-rc.1, v0.3.0-alpha) become pre-releases.
           pre=""
@@ -120,4 +180,4 @@ jobs:
           else
             notes=(--generate-notes)
           fi
-          gh release create "$TAG" "$ZIP" --title "Periphery $TAG" "${notes[@]}" $pre
+          gh release create "$TAG" dist/* --title "Periphery $TAG" "${notes[@]}" $pre

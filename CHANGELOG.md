@@ -10,6 +10,11 @@ release workflow turns Unreleased into the new version.
 
 ## [Unreleased]
 
+### Added
+
+- Downloads for **macOS** (universal: Apple silicon and Intel) and **Linux**
+  (x64, with a udev rule to install) next to the Windows zip.
+
 ## [0.4.0] - 2026-10-22
 
 ### Added

@@ -8,8 +8,9 @@ for a step-by-step guide.
 
 - Rust stable (edition 2024), `cargo`.
 - **Windows**: nothing else needed.
-- **Linux**: `libudev-dev` (for `hidapi`) and a udev rule giving your user
-  access to the device's `hidraw` node.
+- **Linux**: `libudev-dev` (for `hidapi`), `libgtk-3-dev` and `libxkbcommon-dev`,
+  plus the udev rule in [`packaging/linux`](packaging/linux) so your user can
+  reach the device's `hidraw` node.
 
 ```
 cargo build --workspace --all-targets
