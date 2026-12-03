@@ -30,6 +30,9 @@ pub struct DeviceInfo {
     pub kind: DeviceKind,
     pub vid: u16,
     pub pid: u16,
+    /// The driver hasn't been tested on this device yet. The app says so
+    /// and asks before the first change is written to it.
+    pub experimental: bool,
 }
 
 impl DeviceInfo {
@@ -105,6 +108,23 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// Validates a value against this kind; `label` names it in errors.
+    pub fn check(&self, label: &str, v: &Value) -> Result<()> {
+        match (self, v) {
+            (Kind::Toggle, Value::Bool(_)) => Ok(()),
+            (Kind::Range { min, max, .. }, Value::Int(x)) if (min..=max).contains(&x) => Ok(()),
+            (Kind::Range { min, max, .. }, _) => bail!("{label} must be {min}..={max}"),
+            (Kind::Choice(opts), Value::Int(x)) if opts.iter().any(|(o, _)| o == x) => Ok(()),
+            (Kind::Choice(_), _) => bail!("invalid choice for {label}"),
+            (Kind::Color, Value::Color(_)) => Ok(()),
+            (Kind::Text { max_len }, Value::Text(t)) if t.chars().count() <= *max_len => Ok(()),
+            (Kind::Text { max_len }, Value::Text(_)) => bail!("{label} holds at most {max_len} characters"),
+            (Kind::Action { .. }, Value::Unit) => Ok(()),
+            (Kind::Info, _) => bail!("{label} is read-only"),
+            _ => bail!("wrong value type for {label}"),
+        }
+    }
+
     pub fn range(min: i64, max: i64) -> Kind {
         Kind::Range { min, max, step: 1, scale: 1.0, unit: String::new() }
     }
@@ -253,18 +273,7 @@ impl Setting {
 
     /// Validates a value against this setting's kind.
     pub fn check(&self, v: &Value) -> Result<()> {
-        match (&self.kind, v) {
-            (Kind::Toggle, Value::Bool(_)) => Ok(()),
-            (Kind::Range { min, max, .. }, Value::Int(x)) if (min..=max).contains(&x) => Ok(()),
-            (Kind::Range { min, max, .. }, _) => bail!("{} must be {min}..={max}", self.label),
-            (Kind::Choice(opts), Value::Int(x)) if opts.iter().any(|(o, _)| o == x) => Ok(()),
-            (Kind::Choice(_), _) => bail!("invalid choice for {}", self.label),
-            (Kind::Color, Value::Color(_)) => Ok(()),
-            (Kind::Text { max_len }, Value::Text(t)) if t.chars().count() <= *max_len => Ok(()),
-            (Kind::Action { .. }, Value::Unit) => Ok(()),
-            (Kind::Info, _) => bail!("{} is read-only", self.label),
-            _ => bail!("wrong value type for {}", self.label),
-        }
+        self.kind.check(&self.label, v)
     }
 }
 

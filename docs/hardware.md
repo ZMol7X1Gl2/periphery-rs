@@ -9,6 +9,9 @@ know it.
 - 🟡 implemented, not tested on real hardware yet
 - ❌ not implemented
 
+Devices whose row is 🟡 for a protocol nobody has tried yet are marked
+experimental in the app, which asks before writing the first change.
+
 "Desktop" covers the GUI and `periphery-cli`; "Web" is the browser app
 (Chrome, Edge or Opera over WebHID). Both run the same driver code.
 

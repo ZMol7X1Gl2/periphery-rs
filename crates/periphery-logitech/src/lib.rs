@@ -141,8 +141,14 @@ impl LogitechMouse {
         let onboard = dev.onboard_info().await?;
         // Lighting is optional; a mouse that fails to describe it just has none.
         let zones = dev.led_zones().await.unwrap_or_default();
-        let info =
-            DeviceInfo { brand: "Logitech".into(), model, kind: DeviceKind::Mouse, vid: logitech_hidpp::VENDOR_ID, pid: dev.product_id };
+        let info = DeviceInfo {
+            brand: "Logitech".into(),
+            model,
+            kind: DeviceKind::Mouse,
+            vid: logitech_hidpp::VENDOR_ID,
+            pid: dev.product_id,
+            experimental: false,
+        };
         let live_leds = vec![None; zones.len()];
         Ok(LogitechMouse { dev, info, onboard, edit_sector: None, profile: None, zones, live_leds, led_control: false })
     }

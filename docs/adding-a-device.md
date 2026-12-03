@@ -12,7 +12,7 @@ Check these first — many devices need no new code:
 
 | Your device | What to do |
 |---|---|
-| Any **QMK/VIA keyboard** | It's detected automatically (usage page `0xFF60`). For the keymap view, put its VIA definition (pre-parsed `layouts.keys` format) into `%APPDATA%\periphery\definitions\{vid}_{pid}.json`. |
+| Any **QMK/VIA keyboard** | It's detected automatically (usage page `0xFF60`). For the keymap view, put its VIA definition (pre-parsed `layouts.keys` format) into `periphery/definitions/{vid}_{pid}.json` under `%APPDATA%` on Windows or `~/.config` (or `$XDG_CONFIG_HOME`) elsewhere. |
 | A **Keychron** keyboard | Detected and its layout is downloaded from Keychron automatically. |
 | A **Logitech** mouse with HID++ 2.0 | Detected automatically through its receiver or USB cable. Features it lacks are simply not shown. |
 | An **Ajazz** (or other Rongyuan-firmware) PAN1080 mouse | If `periphery-cli show` says its model id isn't in the list, add it to `MODELS` in `crates/rongyuan/src/models.rs` (values from the device list in the qmk.top/v4 web driver), and its USB ids to `MOUSE_PIDS` / `RECEIVERS` if it isn't found at all. |
@@ -183,8 +183,14 @@ Guidelines:
   example, tags the live DPI in software mode and the profile's otherwise.
 - **Setting ids** are stable strings (`"dpi.2"`, `"he.actuation"`). They are
   saved in backups, so don't rename them casually. An id ending in
-  `.profile` (or exactly `profile`) is restored before everything else —
-  use that for profile selectors.
+  `.profile` (or exactly `profile`), or tagged `Role::Profile`, is restored
+  before everything else. Restore checks each value against the setting's
+  `Kind` before calling `set`, but `set` must still reject bad input on its
+  own (the id comes from a file): never index with a number from the id
+  without checking it.
+- **`DeviceInfo::experimental`**: set it to `true` until the driver has been
+  tested on that device. The app marks the device and asks before the first
+  write.
 - **Choose the right `Kind`**: `Kind::range_unit(min, max, step, scale,
   unit)` shows `value × scale` (e.g. 0.1 mm steps with `scale = 0.1`);
   `Kind::choice` for fixed options; `Kind::Text` for names and macros;

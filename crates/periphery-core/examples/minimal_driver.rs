@@ -55,7 +55,14 @@ impl Driver for ExampleDriver {
     /// return `Err` only for a device that is present but failed to open.
     async fn discover(&self, _api: &Api) -> Vec<Result<Box<dyn Device>>> {
         let mouse = FakeMouse { dpi: 800, polling_hz: 1000, angle_snap: false };
-        let info = DeviceInfo { brand: "Example".into(), model: "Mouse 1".into(), kind: DeviceKind::Mouse, vid: 0x1234, pid: 0x5678 };
+        let info = DeviceInfo {
+            brand: "Example".into(),
+            model: "Mouse 1".into(),
+            kind: DeviceKind::Mouse,
+            vid: 0x1234,
+            pid: 0x5678,
+            experimental: true,
+        };
         vec![Ok(Box::new(ExampleDevice { mouse, info }))]
     }
 }

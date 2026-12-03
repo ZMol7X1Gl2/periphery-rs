@@ -58,7 +58,16 @@ impl Receiver {
 
     fn new(d: &HidInfo) -> Self {
         let model = d.product.trim().to_string();
-        Receiver { info: DeviceInfo { brand: "Keychron".into(), model, kind: DeviceKind::Receiver, vid: d.vendor_id, pid: d.product_id } }
+        Receiver {
+            info: DeviceInfo {
+                brand: "Keychron".into(),
+                model,
+                kind: DeviceKind::Receiver,
+                vid: d.vendor_id,
+                pid: d.product_id,
+                experimental: false,
+            },
+        }
     }
 }
 
@@ -158,7 +167,7 @@ impl ViaKeyboard {
         let model = def.as_ref().map_or(product, |d| d.name.clone());
         Ok(ViaKeyboard {
             raw,
-            info: DeviceInfo { brand, model, kind: DeviceKind::Keyboard, vid, pid },
+            info: DeviceInfo { brand, model, kind: DeviceKind::Keyboard, vid, pid, experimental: false },
             protocol,
             layers,
             macros,

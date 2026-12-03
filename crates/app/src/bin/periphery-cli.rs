@@ -18,6 +18,16 @@ const USAGE: &str = "usage:
   periphery-cli restore <device> <file.json> [--dry-run]
   periphery-cli diag                                   (read-only protocol details for bug reports)";
 
+/// Says so on stderr before writing to a device the driver wasn't tested on.
+fn warn_experimental(d: &dyn Device) {
+    if d.info().experimental {
+        eprintln!(
+            "warning: support for the {} is experimental (not tested on this device yet); back up first with `backup`",
+            d.info().title()
+        );
+    }
+}
+
 fn main() -> Result<()> {
     pollster::block_on(run())
 }
@@ -73,6 +83,7 @@ not supported yet (request support with the link):"
         Some("set") => {
             let i = pick(&mut devices, args.get(1))?;
             let (Some(id), Some(raw)) = (args.get(2), args.get(3)) else { bail!(USAGE) };
+            warn_experimental(devices[i].as_ref());
             let snap = devices[i].snapshot().await?;
             let Some(setting) = snap.find(id) else { bail!("unknown setting {id}") };
             let value = parse_value(&setting.kind, raw)?;
@@ -97,6 +108,12 @@ not supported yet (request support with the link):"
             let nums: Vec<u8> = args[2..5.min(args.len())].iter().map(|s| s.parse()).collect::<Result<_, _>>()?;
             let [layer, row, col] = nums[..] else { bail!(USAGE) };
             let code = u16::from_str_radix(args.get(5).context(USAGE)?.trim_start_matches("0x"), 16)?;
+            let snap = devices[i].snapshot().await?;
+            let Some(km) = snap.keymap else { bail!("this device has no keymap") };
+            if layer as usize >= km.codes.len() || row >= km.rows || col >= km.cols {
+                bail!("no key at layer {layer} row {row} col {col}: the device has {} layers of {}x{}", km.codes.len(), km.rows, km.cols);
+            }
+            warn_experimental(devices[i].as_ref());
             devices[i].set_key(layer, row, col, code).await?;
             println!("ok");
         }
@@ -118,6 +135,14 @@ not supported yet (request support with the link):"
                 bail!("unknown per-key setting {id}");
             };
             let value = if raw == "default" { None } else { Some(parse_value(&prop.kind, raw)?) };
+            if let Some(v) = &value {
+                prop.kind.check(&prop.label, v)?;
+            }
+            let km = snap.keymap.as_ref().expect("found the property in it");
+            if let Some((r, c)) = keys.iter().find(|(r, c)| *r >= km.rows || *c >= km.cols) {
+                bail!("no key at row {r} col {c}: the device has {}x{}", km.rows, km.cols);
+            }
+            warn_experimental(devices[i].as_ref());
             devices[i].set_key_property(id, &keys, value.as_ref()).await?;
             println!("ok");
         }
@@ -139,6 +164,9 @@ not supported yet (request support with the link):"
             let file = args.get(2).context(USAGE)?;
             let dry = args.iter().any(|a| a == "--dry-run");
             let b = Backup::from_json(&std::fs::read_to_string(file)?)?;
+            if !dry {
+                warn_experimental(devices[i].as_ref());
+            }
             let r = backup::restore(devices[i].as_mut(), &b, dry).await?;
             let verb = if dry { "would change" } else { "changed" };
             println!("{verb} {} value(s)", r.applied.len());

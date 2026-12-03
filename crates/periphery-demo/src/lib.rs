@@ -114,6 +114,7 @@ impl DemoMouse {
                 kind: DeviceKind::Mouse,
                 vid: 0xffff,
                 pid: 0xde01,
+                experimental: false,
             },
             v: Values::default(),
         }
@@ -382,6 +383,7 @@ impl DemoKeyboard {
                 kind: DeviceKind::Keyboard,
                 vid: 0xffff,
                 pid: 0xde02,
+                experimental: false,
             },
             v: Values::default(),
             codes,
@@ -610,5 +612,69 @@ mod tests {
         let km = block(k.snapshot()).unwrap().keymap.unwrap();
         assert_eq!(km.labels[0][0], "A");
         assert_eq!(km.properties[0].values[COLS as usize + 1], Some(Value::Int(5)));
+    }
+
+    #[test]
+    fn restore_writes_settings_that_appear_along_the_way() {
+        use periphery_core::backup::{Backup, restore};
+        let mut m = DemoMouse::new();
+        block(m.set("stages", &Value::Int(2))).unwrap();
+        block(m.set("button.0", &Value::Int(action("Fire button")))).unwrap();
+        block(m.set("fire.0", &Value::Int(100))).unwrap();
+        let backup = block(Backup::capture(&mut m)).unwrap();
+        block(m.set("reset", &Value::Unit)).unwrap();
+
+        let dry = block(restore(&mut m, &backup, true)).unwrap();
+        assert!(dry.applied.iter().any(|l| l.contains("fire.0") && l.contains("if the device offers it")));
+        assert_eq!(block(m.snapshot()).unwrap().find("stages").unwrap().value, Value::Int(4), "dry run writes nothing");
+
+        let r = block(restore(&mut m, &backup, false)).unwrap();
+        assert!(r.errors.is_empty() && r.skipped.is_empty(), "{r:?}");
+        let s = block(m.snapshot()).unwrap();
+        assert_eq!(s.find("stages").unwrap().value, Value::Int(2));
+        assert_eq!(s.find("fire.0").unwrap().value, Value::Int(100));
+    }
+
+    #[test]
+    fn restore_skips_values_the_device_would_reject() {
+        use periphery_core::backup::{Backup, restore};
+        let mut m = DemoMouse::new();
+        let mut backup = block(Backup::capture(&mut m)).unwrap();
+        for (id, v) in &mut backup.settings {
+            match id.as_str() {
+                "rate" => *v = Value::Int(3),
+                "brightness" => *v = Value::Int(1000),
+                "lod" => *v = Value::Text("far".into()),
+                _ => {}
+            }
+        }
+        backup.settings.push(("button.99".into(), Value::Int(0)));
+        let r = block(restore(&mut m, &backup, false)).unwrap();
+        assert!(r.errors.is_empty(), "{r:?}");
+        for id in ["rate", "brightness", "lod", "button.99"] {
+            assert!(r.skipped.iter().any(|l| l.starts_with(&format!("{id}:"))), "{id} not skipped: {r:?}");
+        }
+        assert_eq!(block(m.snapshot()).unwrap().find("rate").unwrap().value, Value::Int(1000));
+    }
+
+    #[test]
+    fn restore_ignores_keys_and_pairs_outside_the_board() {
+        use periphery_core::KeyPair;
+        use periphery_core::backup::{Backup, plan};
+        let mut k = DemoKeyboard::new();
+        let mut backup = block(Backup::capture(&mut k)).unwrap();
+        let snap = block(k.snapshot()).unwrap();
+        let (id, values) = &mut backup.key_properties[0];
+        let id = id.clone();
+        values.push(Some(Value::Int(1))); // one key past the matrix
+        values[0] = Some(Value::Text("deep".into()));
+        backup.pairs[0].1 = vec![KeyPair { a: (0, 0), b: (ROWS, 0), mode: 0 }];
+        let p = plan(&backup, &snap);
+        assert!(p.steps.is_empty(), "{:?}", p.steps);
+        assert!(p.skipped.iter().any(|l| l.starts_with(&format!("{id}: key row 0 col 0"))), "{:?}", p.skipped);
+        assert!(p.skipped.iter().any(|l| l.contains("doesn't fit")), "{:?}", p.skipped);
+
+        backup.cols += 1;
+        assert!(plan(&backup, &snap).skipped.iter().any(|l| l.starts_with("keymap:")));
     }
 }

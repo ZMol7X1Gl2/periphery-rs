@@ -33,8 +33,11 @@ cargo run --release --bin periphery-cli -- list
   data read off actual hardware.
 - **Say what's untested.** If you couldn't verify something on hardware,
   write it in the PR and in the setting's help text, and mark it 🟡 in
-  [docs/hardware.md](docs/hardware.md). Tested something? Mark it ✅ there.
-- Match the surrounding code style and run `cargo fmt` on files you touch.
+  [docs/hardware.md](docs/hardware.md). Set `DeviceInfo::experimental` for
+  devices nobody has tested, so the app warns before writing to them.
+  Tested something? Mark it ✅ there and clear the flag.
+- Run `cargo fmt --all` (the repo's `rustfmt.toml` sets the style) and
+  `cargo clippy --workspace --all-targets -- -D warnings`; CI checks both.
 
 ## Pull requests
 
@@ -47,7 +50,8 @@ Please include:
   docs, USB capture).
 - Updated `README.md` (supported devices, crate table) when adding a driver.
 
-CI builds and tests the workspace on Windows for every pull request.
+CI builds and tests the workspace on Windows, Linux and macOS, checks the
+web build, and runs `cargo fmt --check` and clippy for every pull request.
 
 ## Changelog and releases
 
@@ -65,7 +69,7 @@ gh workflow run release.yml -f version=0.3.0-rc.1    # exact; suffix = pre-relea
 ```
 
 It turns Unreleased into the new version, bumps the version, commits,
-tags, builds the Windows zip and publishes the GitHub release with that
+tags, builds the Windows, macOS and Linux downloads and publishes the GitHub release with that
 changelog section as its notes. It refuses to run while Unreleased is
 empty.
 

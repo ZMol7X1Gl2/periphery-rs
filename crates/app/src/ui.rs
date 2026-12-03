@@ -100,6 +100,10 @@ pub struct App {
     /// Recent actions and their results, for "Report an issue".
     activity: Activity,
     report: Option<ReportWindow>,
+    /// Experimental devices (vid, pid) the user agreed to write to this session.
+    experimental_ok: Vec<(u16, u16)>,
+    /// A write to an experimental device, held until the user agrees.
+    held: Option<Req>,
 }
 
 /// A made-up device no driver handles, for `--test-devices`.
@@ -170,6 +174,8 @@ impl App {
             test_devices: start.test_devices,
             activity: Activity::default(),
             report: None,
+            experimental_ok: Vec::new(),
+            held: None,
         };
         app.send(Req::Discover);
         app
@@ -186,6 +192,13 @@ impl App {
     }
 
     fn send_as(&mut self, r: Req, quiet: bool) {
+        if let Some(d) = writes_to(&r).and_then(|i| self.devices.get(i))
+            && d.experimental
+            && !self.experimental_ok.contains(&(d.vid, d.pid))
+        {
+            self.held = Some(r);
+            return;
+        }
         let (action, device) = self.describe(&r);
         self.activity.begin(action, device, quiet);
         self.busy += 1;
@@ -354,6 +367,15 @@ impl App {
     }
 }
 
+/// The device a request changes, if it changes one.
+fn writes_to(r: &Req) -> Option<usize> {
+    match *r {
+        Req::Apply(i, ..) | Req::SetKey(i, ..) | Req::SetKeyProperty(i, ..) | Req::SetPairs(i, ..) => Some(i),
+        Req::Restore { device, dry_run: false, .. } => Some(device),
+        _ => None,
+    }
+}
+
 fn kind_icon(k: DeviceKind) -> &'static str {
     match k {
         DeviceKind::Mouse => icon::MOUSE,
@@ -399,7 +421,10 @@ fn device_row(ui: &mut Ui, d: &DeviceInfo, selected: bool) -> egui::Response {
     let x = rect.left() + 44.0;
     let width = rect.right() - x - 6.0;
     let title = ui.fonts(|f| f.layout(d.title(), egui::FontId::new(size::BODY, theme::semibold()), text, width));
-    let sub = format!("{} · {}", kind_name(d.kind), d.brand);
+    let mut sub = format!("{} · {}", kind_name(d.kind), d.brand);
+    if d.experimental {
+        sub += " · experimental";
+    }
     let sub = ui.fonts(|f| f.layout(sub, egui::FontId::proportional(size::SMALL), v.weak_text_color(), width));
     let title_h = title.size().y;
     let top = rect.center().y - (title_h + sub.size().y + 2.0) / 2.0;
@@ -509,6 +534,7 @@ impl eframe::App for App {
         });
 
         self.confirm_window(ctx);
+        self.experimental_window(ctx);
         self.restore_window(ctx);
         self.report_button(ctx);
         let facts = self.device_facts();
@@ -600,6 +626,16 @@ impl App {
                     theme::chip(ui, k, v);
                 }
             });
+        }
+        if self.selected.and_then(|i| self.devices.get(i)).is_some_and(|d| d.experimental) {
+            ui.add_space(6.0);
+            let text = format!(
+                "{}  Experimental: not tested on this device yet. Back up before changing anything, and please report what works.",
+                icon::FLASK
+            );
+            if theme::banner(ui, theme::WARN, &text, false, Some("Report")).is_some() {
+                self.report = Some(ReportWindow::open(&self.activity, None));
+            }
         }
         if let Some(i) = self.info.clone() {
             ui.add_space(6.0);
@@ -696,6 +732,50 @@ impl App {
         });
         if close {
             self.restore_plan = None;
+        }
+    }
+
+    /// Asks before the first write to a device the driver wasn't tested on.
+    fn experimental_window(&mut self, ctx: &egui::Context) {
+        let Some(device) = self.held.as_ref().and_then(writes_to).and_then(|i| self.devices.get(i)).cloned() else { return };
+        let mut answer = None;
+        egui::Window::new("Experimental support").collapsible(false).resizable(false).anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0]).show(
+            ctx,
+            |ui| {
+                ui.set_max_width(420.0);
+                ui.label(format!(
+                    "Support for the {} hasn't been tested on a real device yet. It was built from the vendor's own software, \
+                     but a wrong command could misconfigure the device.",
+                    device.title()
+                ));
+                ui.add_space(6.0);
+                ui.label(
+                    "Cancel and use Backup… first if you haven't, so you can go back. If something works or breaks, please report it.",
+                );
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Write the change").clicked() {
+                        answer = Some(true);
+                    }
+                    if ui.button("Cancel").clicked() {
+                        answer = Some(false);
+                    }
+                });
+            },
+        );
+        match answer {
+            Some(true) => {
+                self.experimental_ok.push((device.vid, device.pid));
+                if let Some(r) = self.held.take() {
+                    self.send(r);
+                }
+            }
+            Some(false) => {
+                self.held = None;
+                // Show the device's real values again instead of the edit.
+                self.send_quiet(Req::Refresh);
+            }
+            None => {}
         }
     }
 

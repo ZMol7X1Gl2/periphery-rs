@@ -55,7 +55,15 @@ fn device_info(mouse: &Mouse) -> DeviceInfo {
         None if mouse.is_wireless() && mouse.id.is_none() => ("Rongyuan", "wireless mouse".to_string()),
         None => ("Rongyuan", format!("mouse (id {})", mouse.id.unwrap_or_default())),
     };
-    DeviceInfo { brand: brand.into(), model, kind: DeviceKind::Mouse, vid: models::VENDOR_ID, pid: mouse.product_id }
+    DeviceInfo {
+        brand: brand.into(),
+        model,
+        kind: DeviceKind::Mouse,
+        vid: models::VENDOR_ID,
+        pid: mouse.product_id,
+        // Built from the vendor's web driver; not yet tried on a real mouse.
+        experimental: true,
+    }
 }
 
 impl RongyuanDevice {

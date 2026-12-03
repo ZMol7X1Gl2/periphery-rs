@@ -77,6 +77,9 @@ const BUTTON_POS: [ButtonPos; 12] = [
 ];
 const DEFAULT_SHORTCUT: (u8, u8) = (0x01, 0x06); // Ctrl + C
 
+/// Kone Aimo Remastered, the model tested on real hardware.
+const TESTED_PID: u16 = 0x2E2C;
+
 impl RoccatDevice {
     fn new(mouse: KoneAimo) -> Self {
         let info = DeviceInfo {
@@ -85,6 +88,8 @@ impl RoccatDevice {
             kind: DeviceKind::Mouse,
             vid: VENDOR_ID,
             pid: mouse.model.product_id,
+            // Only the Remastered has been tested on real hardware.
+            experimental: mouse.model.product_id != TESTED_PID,
         };
         RoccatDevice { mouse, info }
     }

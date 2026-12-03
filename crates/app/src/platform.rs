@@ -22,6 +22,7 @@ pub use web::*;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
+    use std::panic::{self, AssertUnwindSafe};
     use std::sync::mpsc::{RecvTimeoutError, channel};
     use std::thread;
 
@@ -62,12 +63,32 @@ mod native {
     pub fn spawn_worker(msg: Sender<Msg>, ctx: egui::Context) -> ReqSender {
         let (tx, rx) = channel();
         thread::spawn(move || {
-            let mut worker = Worker::new(msg, ctx);
+            let mut worker = Worker::new(msg.clone(), ctx.clone());
             loop {
-                match rx.recv_timeout(POLL_CHANGES) {
-                    Ok(req) => pollster::block_on(worker.handle(req)),
-                    Err(RecvTimeoutError::Timeout) => pollster::block_on(worker.tick()),
+                let req = match rx.recv_timeout(POLL_CHANGES) {
+                    Ok(req) => Some(req),
+                    Err(RecvTimeoutError::Timeout) => None,
                     Err(RecvTimeoutError::Disconnected) => return,
+                };
+                let answers = req.is_some();
+                // A driver bug must not take the worker down with it: the UI
+                // would wait for an answer forever.
+                let result = panic::catch_unwind(AssertUnwindSafe(|| match req {
+                    Some(req) => pollster::block_on(worker.handle(req)),
+                    None => pollster::block_on(worker.tick()),
+                }));
+                if let Err(payload) = result {
+                    let what = payload
+                        .downcast_ref::<&str>()
+                        .map(|s| s.to_string())
+                        .or_else(|| payload.downcast_ref::<String>().cloned())
+                        .unwrap_or_else(|| "unknown cause".into());
+                    let traffic = periphery_core::hid::traffic::stop();
+                    let _ = msg.send(Msg::Error(format!("Internal error (a bug in Periphery): {what}")));
+                    if answers {
+                        let _ = msg.send(Msg::Done(traffic));
+                    }
+                    ctx.request_repaint();
                 }
             }
         });

@@ -13,6 +13,9 @@ use device::Mouse;
 use keys::{HidKey, KEY_TABLE, MEDIA_TABLE, MOUSE_BUTTONS};
 use protocol::{FIRE_INTERVAL, FIRE_TIMES, KeyAction, Macro, MacroEvent, Sensor, Shortcut, cycle, pair};
 
+/// The 8K receiver, the one tested on real hardware.
+const TESTED_PID: u16 = 0xF5F7;
+
 pub struct ScyroxDriver;
 
 #[async_trait(?Send)]
@@ -56,7 +59,14 @@ const CHOICE_SPECIAL: i64 = 200;
 impl ScyroxDevice {
     fn new(mouse: Mouse) -> Self {
         let model = if mouse.product.is_empty() { format!("mouse ({:04X})", mouse.product_id) } else { mouse.product.clone() };
-        let info = DeviceInfo { brand: "Scyrox".into(), model, kind: DeviceKind::Mouse, vid: protocol::VENDOR_ID, pid: mouse.product_id };
+        let info = DeviceInfo {
+            brand: "Scyrox".into(),
+            model,
+            kind: DeviceKind::Mouse,
+            vid: protocol::VENDOR_ID,
+            pid: mouse.product_id,
+            experimental: mouse.product_id != TESTED_PID,
+        };
         ScyroxDevice { mouse, info, last: None }
     }
 
@@ -87,6 +97,14 @@ impl ScyroxDevice {
             None => (id, None),
         };
         let idx = || index.ok_or_else(|| anyhow::anyhow!("missing index in {id}"));
+        // Settings lists are indexed by button, so check before looking anything up.
+        let key_idx = || -> Result<u8> {
+            let k = idx()?;
+            if k >= config::KEYS {
+                bail!("no button {k}");
+            }
+            Ok(k)
+        };
         let small = |v: &Value| -> Result<u8> { Ok(v.int()?.clamp(0, 255) as u8) };
         Ok(Some(match name {
             "profile" => Change::Profile(small(value)?),
@@ -106,7 +124,7 @@ impl ScyroxDevice {
             "sleep" => Change::SleepSecs(value.int()? as u32),
             "long_range" => Change::LongRange(value.bool()?),
             "key" => {
-                let k = idx()?;
+                let k = key_idx()?;
                 let v = value.int()?;
                 let current = self.settings().map(|s| s.keys[k as usize]);
                 match v {
@@ -134,7 +152,7 @@ impl ScyroxDevice {
                 }
             }
             "fire_interval" | "fire_times" => {
-                let k = idx()?;
+                let k = key_idx()?;
                 let Some(KeyAction::Fire { mut interval, mut times }) = self.settings().map(|s| s.keys[k as usize]) else {
                     bail!("button {k} is not a fire button");
                 };
@@ -155,13 +173,13 @@ impl ScyroxDevice {
             "media" => Change::Shortcut(idx()?, Shortcut::media(value.int()? as u16)),
             "macro" => {
                 let Value::Text(t) = value else { bail!("macro needs text") };
-                let k = idx()?;
+                let k = key_idx()?;
                 let (mut m, c) = self.current_macro(k);
                 m.events = parse_events(t)?;
                 Change::Macro(k, m, c)
             }
             "macro_repeat" => {
-                let k = idx()?;
+                let k = key_idx()?;
                 let (m, _) = self.current_macro(k);
                 Change::Macro(k, m, small(value)?)
             }
